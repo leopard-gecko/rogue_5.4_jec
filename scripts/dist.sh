@@ -10,15 +10,15 @@ trap 'exit 1' HUP INT TERM
 copy_source()
 {
     out=$1
-    mkdir -p "$out/src" "$out/jec" "$out/scripts" "$out/windows" "$out/docs" "$out/homebrew/templates"
+    mkdir -p "$out/src" "$out/src/jec" "$out/scripts" "$out/src/windows" "$out/docs" "$out/homebrew/templates"
     cp LICENSE.TXT README.md README_mac_linux_ja.md README_mac_linux_en.md \
         rogue_ja.txt rogue_en.txt rogue_ja.html rogue_en.html \
         Makefile Makefile.win configure settings.sh "$out/"
     cp docs/BUILD_windows_ja.md docs/BUILD_windows_en.md "$out/docs/"
     cp src/*.c src/*.h "$out/src/"
-    cp jec/*.c jec/*.h "$out/jec/"
-    cp windows/*.c windows/*.h windows/README_ja.txt windows/README_en.txt \
-        windows/rogue.rc windows/rogue.ico "$out/windows/"
+    cp src/jec/*.c src/jec/*.h "$out/src/jec/"
+    cp src/windows/*.c src/windows/*.h src/windows/README_ja.txt src/windows/README_en.txt \
+        src/windows/rogue.rc src/windows/rogue.ico "$out/src/windows/"
     cp scripts/dist.sh "$out/scripts/"
     # CI generates Formulas from these templates inside the exact release tarball.
     cp homebrew/templates/*.rb.in "$out/homebrew/templates/"
@@ -93,7 +93,7 @@ win)
             en) guide='A Guide to the Dungeons of Doom.html';;
         esac
         sed -e "s/rogue\\.save/$program.save/g" -e "s/rogue\\.scr/$program.scr/g" -e "s/rogue -r/$program -r/g" -e "s/rogue -s/$program -s/g" -e "s/rogue \&minus;s/$program \&minus;s/g" -e "s/rogue save_file/$program save_file/g" -e "s/rogue <i>save_file/$program <i>save_file/g" "rogue_$lang.html" > "$stage/$dir/$guide"
-        { printf '\357\273\277'; awk -v name="$program" '{sub(/\r$/, ""); gsub(/rogue_original\.exe/, name "_original.exe"); gsub(/rogue\.exe/, name ".exe"); gsub(/rogue\.save/, name ".save"); gsub(/rogue\.scr/, name ".scr"); printf "%s\r\n", $0}' "windows/README_$lang.txt"; } > "$stage/$dir/README_$lang.txt"
+        { printf '\357\273\277'; awk -v name="$program" '{sub(/\r$/, ""); gsub(/rogue_original\.exe/, name "_original.exe"); gsub(/rogue\.exe/, name ".exe"); gsub(/rogue\.save/, name ".save"); gsub(/rogue\.scr/, name ".scr"); printf "%s\r\n", $0}' "src/windows/README_$lang.txt"; } > "$stage/$dir/README_$lang.txt"
     done
     zip_tree "$stage" "$stage/$program-windows.zip" "$dir"
     mv -f "$stage/$program-windows.zip" "$root/"

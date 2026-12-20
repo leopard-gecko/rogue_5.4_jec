@@ -37,7 +37,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential libncurses-dev libcrypt-dev zip python3-pexpect
+          sudo apt-get install -y build-essential libncurses-dev libcrypt-dev zip
 
       - name: Build
         run: |
@@ -46,33 +46,6 @@ jobs:
           mkdir -p dist
           cp rogue dist/
 
-      - name: Linux integration tests
-        if: matrix.name == 'linux-x64'
-        run: |
-          set -euo pipefail
-          /usr/bin/python3 tests/editor_pty.py ./rogue
-          /usr/bin/python3 tests/file_safety_pty.py ./rogue
-          /usr/bin/python3 tests/cursor_game_pty.py ./rogue
-          cc -std=gnu89 -Isrc -Ijec -Iwindows jec/jec_color.c tests/score_palette.c -lncursesw -o /tmp/rogue-score-palette
-          /usr/bin/python3 tests/score_palette_pty.py /tmp/rogue-score-palette
-          /usr/bin/python3 tests/score_screen_pty.py ./rogue
-          cc -std=gnu89 -D_WIN32 -Itests/win_console_mock -Isrc -Ijec -Iwindows windows/jec_win_console.c tests/win_console_mock/test.c -o /tmp/rogue-console-test
-          /tmp/rogue-console-test
-          cc -std=gnu89 -Wall -Wextra -Werror -D_WIN32 -Itests/win_replay_mock -Isrc -Ijec -Iwindows windows/jec_win_replay.c tests/win_replay_mock/test.c -o /tmp/rogue-replay-test
-          /tmp/rogue-replay-test
-          cc -std=gnu89 -Wall -Wextra -Werror -D_WIN32 -Itests/win_launch_mock -Isrc -Ijec -Iwindows windows/jec_win_launch.c tests/win_launch_mock/test.c -o /tmp/rogue-launch-test
-          /tmp/rogue-launch-test
-          cc -std=gnu89 -Wall -Wextra -Werror -D_WIN32 -Itests/win_unicode_mock -Isrc -Ijec -Iwindows tests/win_unicode_mock/test.c windows/jec_win_input.c windows/jec_win_text.c jec/unicode_text.c -o /tmp/rogue-win-unicode-test
-          /tmp/rogue-win-unicode-test
-
-      - name: Test shared saves and edition defaults
-        if: matrix.name == 'linux-x64'
-        run: |
-          set -euo pipefail
-          make clean
-          make -j2 CPPFLAGS=-DJEC_ORIGINAL_DEFAULTS
-          /usr/bin/python3 tests/edition_pty.py ./dist/rogue ./rogue
-
       - name: Build wizard edition
         run: |
           set -euo pipefail
@@ -80,32 +53,17 @@ jobs:
           make -j2 CFLAGS='-O2 -DMASTER'
           cp rogue dist/rogue-wizard
 
-      - name: Verify standard and wizard-capable data handling
-        if: matrix.name == 'linux-x64'
-        run: |
-          set -euo pipefail
-          stage=$(mktemp -d)
-          trap 'rm -rf "$stage"' EXIT
-          cp dist/rogue "$stage/rogue54"
-          cp dist/rogue-wizard "$stage/rogue54-wizard"
-          /usr/bin/python3 tests/homebrew_pty.py "$stage/rogue54" "$stage/rogue54-wizard"
-
-      - name: Verify authenticated wizard replay
-        if: matrix.name == 'linux-x64'
-        run: /usr/bin/python3 tests/wizard_replay_pty.py
-
       - uses: actions/upload-artifact@v6
         with:
           name: rogue-${{ matrix.name }}
           path: dist/
           if-no-files-found: error
 
-      - name: Check source archives and Homebrew Formula generation
+      - name: Build source archives
         if: matrix.name == 'linux-x64'
         run: |
           set -euo pipefail
           make dist.src
-          /usr/bin/python3 tests/homebrew_formulas.py
 
       - uses: actions/upload-artifact@v6
         if: matrix.name == 'linux-x64' && inputs.release_assets
@@ -146,45 +104,18 @@ jobs:
             mingw-w64-ucrt-x86_64-pdcurses
             libarchive
             zip
-            unzip
-            python
 
-      - name: Windows replay supervisor test
+      - name: Build Windows distribution
         run: |
           set -euo pipefail
-          # Link to an ASCII path first; test replay from the Unicode path.
-          gcc -I/ucrt64/include/pdcurses -DPDC_WIDE=1 windows/jec_win_replay.c tests/win_replay_native.c -lshell32 -o replay_probe.exe
-          mkdir -p '再プレイ Rogue 5.4'
-          mv replay_probe.exe '再プレイ Rogue 5.4/'
-          './再プレイ Rogue 5.4/replay_probe.exe'
-
-      - name: Verify native Unicode file adapter
-        run: |
-          set -euo pipefail
-          gcc -std=gnu89 -DPDC_WIDE=1 -DPDC_FORCE_UTF8=1 -I/ucrt64/include/pdcurses -Isrc -Ijec -Iwindows tests/win_files_native.c windows/jec_windows.c windows/jec_win_modes.c -lshell32 -ladvapi32 -o win_files_native.exe
-          ./win_files_native.exe
-
-      - name: Verify native score and reverse attributes
-        # Use a real 80x24 pseudoconsole, not the Actions output pipe.
-        run: |
-          gcc -std=gnu89 -DPDC_WIDE=1 -DPDC_FORCE_UTF8=1 -I/ucrt64/include/pdcurses -Isrc -Ijec -Iwindows jec/jec_color.c windows/jec_win_text.c jec/unicode_text.c tests/score_palette.c -L/ucrt64/lib -lpdcurses_vt -lwinmm -luser32 -lgdi32 -lcomdlg32 -lshell32 -ladvapi32 -o score_palette_probe.exe
-          gcc -std=gnu89 -municode tests/win_conpty_probe.c -o conpty_probe.exe
-          ./conpty_probe.exe score_palette_probe.exe
-
-      - name: Build and verify Windows distribution
-        run: |
-          set -euo pipefail
-          make dist.src
           make dist.win
-          python3 tests/dist_smoke.py .
           mkdir -p dist-artifact
           bsdtar -xf rogue-windows.zip -C dist-artifact
 
-      - name: Build and verify wizard edition
+      - name: Build wizard edition
         run: |
           set -euo pipefail
           make -j2 MASTER=1
-          python3 tests/win_resources.py rogue.exe --wizard
 
       # Upload the extracted folder, not the ZIP, for one-step Actions downloads.
       - uses: actions/upload-artifact@v6

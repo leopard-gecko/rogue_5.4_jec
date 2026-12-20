@@ -33,10 +33,10 @@ endif
 ifeq ($(ORIGINAL),1)
 WINFLAGS += -DJEC_ORIGINAL_DEFAULTS
 endif
-SOURCES := $(wildcard src/*.c jec/*.c windows/*.c)
-HEADERS := $(wildcard src/*.h jec/*.h windows/*.h)
+SOURCES := $(wildcard src/*.c src/jec/*.c src/windows/*.c)
+HEADERS := $(wildcard src/*.h src/jec/*.h src/windows/*.h)
 OBJECTS := $(patsubst %.c,.winobj/%.o,$(SOURCES))
-INCLUDES = -Isrc -Ijec -Iwindows
+INCLUDES = -Isrc -Isrc/jec -Isrc/windows
 RESOURCE := .winobj/rogue-res.o
 LDLIBS ?= -L"$(MINGW_PREFIX)/lib" -lpdcurses_vt -lwinmm -luser32 -lgdi32 -lcomdlg32 -lshell32 -ladvapi32
 quote = '$(subst ','"'"',$(1))'
@@ -57,8 +57,8 @@ all: $(PROGRAM).exe
 	@printf '#define ROGUE_EXE "%s.exe\\0"\n#define ROGUE_INTERNAL "%s\\0"\n#define ROGUE_WIZARD %s\n#define ROGUE_ORIGINAL %s\n' $(call quote,$(PROGRAM)) $(call quote,$(PROGRAM)) $(if $(filter 1,$(MASTER)),1,0) $(if $(filter 1,$(ORIGINAL)),1,0) > $@.tmp
 	@cmp -s $@.tmp $@ || mv $@.tmp $@
 	@rm -f $@.tmp
-$(RESOURCE): windows/rogue.rc windows/rogue.ico .winobj/resource.h .winobj/build.flags Makefile.win
-	$(WINDRES) -I.winobj -Iwindows -i windows/rogue.rc -O coff -o $@
+$(RESOURCE): src/windows/rogue.rc src/windows/rogue.ico .winobj/resource.h .winobj/build.flags Makefile.win
+	$(WINDRES) -I.winobj -Isrc/windows -i src/windows/rogue.rc -O coff -o $@
 $(PROGRAM).exe: $(OBJECTS) $(RESOURCE)
 	$(CC) $(LDFLAGS) -o $@ $(OBJECTS) $(RESOURCE) $(LDLIBS)
 clean:

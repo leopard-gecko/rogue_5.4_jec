@@ -1,6 +1,6 @@
 # Rogue 5.4 JEC — Windows
 
-Windows 10/11 x64を対象とします。起動方法、セーブ・スコア、環境変数の設定については [Windows版 README](../windows/README_ja.txt) を参照してください。Windows Terminalを推奨します。
+Windows 10/11 x64を対象とします。起動方法、セーブ・スコア、環境変数の設定については [Windows版 README](../src/windows/README_ja.txt) を参照してください。Windows Terminalを推奨します。
 
 ## ソースからビルド
 

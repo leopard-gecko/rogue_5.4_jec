@@ -10,10 +10,10 @@ PREFIX ?= /usr/local
 OS ?= $(shell uname -s)
 CFLAGS ?= -O2
 CRLIB ?= $(if $(LIBS),$(LIBS),$(if $(filter Darwin,$(OS)),-lcurses,-lncursesw -lcrypt))
-SOURCES := $(wildcard src/*.c jec/*.c windows/*.c)
-HEADERS := $(wildcard src/*.h jec/*.h windows/*.h)
+SOURCES := $(wildcard src/*.c src/jec/*.c src/windows/*.c)
+HEADERS := $(wildcard src/*.h src/jec/*.h src/windows/*.h)
 OBJECTS := $(patsubst %.c,.obj/%.o,$(SOURCES))
-INCLUDES = -Isrc -Ijec -Iwindows
+INCLUDES = -Isrc -Isrc/jec -Isrc/windows
 FLAGS = -std=gnu89 -w -fsigned-char -fwrapv -fno-strict-aliasing -D_FILE_OFFSET_BITS=64 -DLOADAV -DUCOUNT -DALLSCORES -Wno-error=return-type
 ifneq ($(shell $(CC) -Werror -Wno-error=incompatible-function-pointer-types -E -x c /dev/null >/dev/null 2>&1 && echo yes),)
 FLAGS += -Wno-error=incompatible-function-pointer-types

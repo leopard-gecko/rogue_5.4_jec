@@ -1,6 +1,6 @@
 # Rogue 5.4 JEC — Windows
 
-Targets Windows 10/11 x64. See the [Windows README](../windows/README_en.txt) for running the game, saved games, scores and startup options. Windows Terminal is recommended.
+Targets Windows 10/11 x64. See the [Windows README](../src/windows/README_en.txt) for running the game, saved games, scores and startup options. Windows Terminal is recommended.
 
 ## Build from source
 
