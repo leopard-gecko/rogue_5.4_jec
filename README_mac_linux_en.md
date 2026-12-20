@@ -84,7 +84,7 @@ By default, the following files are created in the directory from which you star
 | `rogue.save` | Saved game |
 | `rogue.scr` | Scores |
 
-Rogue 5.4.5 save and score files are incompatible with this edition. Use a separate working directory for each version. The standard and wizard-capable Homebrew editions use the same default filenames, but saved games must be resumed with the edition that created them. Scores can be shared.
+Rogue 5.4.5 save and score files are incompatible with this edition. Use a separate working directory for each version. Saved games must be resumed with the standard or wizard-capable edition that created them. Scores can be shared when both editions use the same score filename.
 
 | Action | Homebrew | Built from source |
 |---|---|---|
@@ -110,6 +110,16 @@ For the Homebrew editions, replace `./rogue` with `rogue54` or `rogue54-wizard`.
 Separate multiple settings with commas. If the language is omitted or set to `language=auto`, Japanese or English is selected according to the locale. Color is enabled by default and the cursor during play is hidden by default. See [A Guide to the Dungeons of Doom](rogue_en.html) for options and commands. Japanese display requires a UTF-8 locale and wide-character curses.
 
 ## Optional build settings and installation
+
+### Building with wizard support
+
+```sh
+make wizard
+```
+
+The executable is named `rogue`, just as in the regular build. To build it under a different name, use `make wizard PROGRAM=rogue54-wizard` (this also changes the default save and score filenames).
+
+Run `make` to switch back to the regular build. To install with wizard support enabled, use `make MASTER=1 install`.
 
 ### Changing the executable name
 

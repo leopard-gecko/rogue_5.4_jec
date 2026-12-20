@@ -40,7 +40,7 @@ INCLUDES = -Isrc -Isrc/jec -Isrc/windows
 RESOURCE := .winobj/rogue-res.o
 LDLIBS ?= -L"$(MINGW_PREFIX)/lib" -lpdcurses_vt -lwinmm -luser32 -lgdi32 -lcomdlg32 -lshell32 -ladvapi32
 quote = '$(subst ','"'"',$(1))'
-.PHONY: all clean wizard original FORCE dist.src dist.win
+.PHONY: all clean master wizard original FORCE dist.src dist.win
 all: $(PROGRAM).exe
 .winobj/settings.h: FORCE
 	@mkdir -p .winobj
@@ -64,8 +64,9 @@ $(PROGRAM).exe: $(OBJECTS) $(RESOURCE)
 clean:
 	rm -rf .winobj
 	rm -f "$(PROGRAM).exe"
-wizard:
+master:
 	$(MAKE) -f Makefile.win MASTER=1 all
+wizard: master
 original:
 	$(MAKE) -f Makefile.win PROGRAM=$(call quote,$(PROGRAM)_original) DATA_PROGRAM=$(call quote,$(DATA_PROGRAM)) ORIGINAL=1 all
 

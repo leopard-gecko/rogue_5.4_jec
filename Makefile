@@ -9,6 +9,7 @@ FILEDIR ?= .
 PREFIX ?= /usr/local
 OS ?= $(shell uname -s)
 CFLAGS ?= -O2
+MASTER ?= 0
 CRLIB ?= $(if $(LIBS),$(LIBS),$(if $(filter Darwin,$(OS)),-lcurses,-lncursesw -lcrypt))
 SOURCES := $(wildcard src/*.c src/jec/*.c src/windows/*.c)
 HEADERS := $(wildcard src/*.h src/jec/*.h src/windows/*.h)
@@ -18,13 +19,22 @@ FLAGS = -std=gnu89 -w -fsigned-char -fwrapv -fno-strict-aliasing -D_FILE_OFFSET_
 ifneq ($(shell $(CC) -Werror -Wno-error=incompatible-function-pointer-types -E -x c /dev/null >/dev/null 2>&1 && echo yes),)
 FLAGS += -Wno-error=incompatible-function-pointer-types
 endif
+ifeq ($(MASTER),1)
+FLAGS += -DMASTER
+endif
 quote = '$(subst ','"'"',$(1))'
-.PHONY: all clean install FORCE dist.src dist.win
+.PHONY: all clean install master wizard FORCE dist.src dist.win
 all: $(PROGRAM)
 .obj/settings.h: FORCE
 	@mkdir -p .obj
 	@./settings.sh $(call quote,$(PROGRAM)) $(call quote,$(FILEDIR)) > $@.tmp && { cmp -s $@.tmp $@ || mv $@.tmp $@; rm -f $@.tmp; }
-.obj/%.o: %.c $(HEADERS) .obj/settings.h Makefile
+# Rebuild when build flags (including MASTER) change, as on Windows.
+.obj/build.flags: FORCE
+	@mkdir -p .obj
+	@printf '%s\n' $(call quote,$(CC) $(CPPFLAGS) $(CFLAGS) $(FLAGS) $(LDFLAGS) $(CRLIB)) > $@.tmp
+	@cmp -s $@.tmp $@ || mv $@.tmp $@
+	@rm -f $@.tmp
+.obj/%.o: %.c $(HEADERS) .obj/settings.h .obj/build.flags Makefile
 	@mkdir -p "$(@D)"
 	$(CC) $(CPPFLAGS) $(INCLUDES) $(CFLAGS) $(FLAGS) -include .obj/settings.h -c $< -o $@
 $(PROGRAM): $(OBJECTS)
@@ -32,6 +42,9 @@ $(PROGRAM): $(OBJECTS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o .obj/binary $(OBJECTS) $(CRLIB)
 	cp .obj/binary "$@"
 	@echo "$@" > .obj/binary.path
+master:
+	$(MAKE) all MASTER=1
+wizard: master
 install: all
 	mkdir -p "$(DESTDIR)$(PREFIX)/bin"
 	install -m 755 "$(PROGRAM)" "$(DESTDIR)$(PREFIX)/bin/$(PROGRAM)"

@@ -12,9 +12,8 @@ class Rogue54Wizard < Formula
   end
 
   def install
-    ENV.append "CPPFLAGS", "-DMASTER"
     # Build with the standard data basename, and rename only the installed executable.
-    system "make", "PROGRAM=rogue", "FILEDIR=."
+    system "make", "wizard", "PROGRAM=rogue", "FILEDIR=."
     bin.install "rogue" => "rogue54-wizard"
     doc.install "README_mac_linux_ja.md", "README_mac_linux_en.md",
                 "rogue_ja.html", "rogue_en.html", "rogue_ja.txt", "rogue_en.txt", "LICENSE.TXT"

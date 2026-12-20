@@ -49,8 +49,7 @@ jobs:
       - name: Build wizard edition
         run: |
           set -euo pipefail
-          make clean
-          make -j2 CFLAGS='-O2 -DMASTER'
+          make -j2 wizard
           cp rogue dist/rogue-wizard
 
       - uses: actions/upload-artifact@v6
@@ -115,7 +114,7 @@ jobs:
       - name: Build wizard edition
         run: |
           set -euo pipefail
-          make -j2 MASTER=1
+          make -j2 wizard
 
       # Upload the extracted folder, not the ZIP, for one-step Actions downloads.
       - uses: actions/upload-artifact@v6
