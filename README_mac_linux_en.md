@@ -1,6 +1,6 @@
 # Rogue 5.4 JEC — macOS / Linux
 
-[日本語](README_mac_linux_ja.md) | [Player's guide](rogue_en.html) | [Plain text](rogue_en.txt)
+[日本語](README_mac_linux_ja.md) | [A Guide to the Dungeons of Doom](rogue_en.html) | [Plain text](rogue_en.txt)
 
 ## Installing with Homebrew
 
@@ -48,7 +48,7 @@ ROGUEOPTS=language=en,nocolor ./rogue
 ROGUEOPTS='language=en,name=Adventurer,fruit=apple' ./rogue
 ```
 
-Separate multiple settings with commas. If the language is omitted or set to `language=auto`, Japanese or English is selected according to the locale. Color is enabled by default and the cursor during play is hidden by default. See the [player's guide](rogue_en.html) for options and commands. Japanese display requires a UTF-8 locale and wide-character curses.
+Separate multiple settings with commas. If the language is omitted or set to `language=auto`, Japanese or English is selected according to the locale. Color is enabled by default and the cursor during play is hidden by default. See [A Guide to the Dungeons of Doom](rogue_en.html) for options and commands. Japanese display requires a UTF-8 locale and wide-character curses.
 
 ## Optional installation and data directory
 

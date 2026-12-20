@@ -1,6 +1,6 @@
 # Rogue 5.4 JEC — macOS / Linux
 
-[English](README_mac_linux_en.md) | [案内書](rogue_ja.html) | [テキスト版](rogue_ja.txt)
+[English](README_mac_linux_en.md) | [【運命の洞窟】への案内書](rogue_ja.html) | [テキスト版](rogue_ja.txt)
 
 ## Homebrewでのインストール
 
@@ -48,7 +48,7 @@ ROGUEOPTS=language=en,nocolor ./rogue
 ROGUEOPTS='language=ja,name=冒険者,fruit=りんご' ./rogue
 ```
 
-複数の設定はカンマで区切ります。表示言語を省略するか `language=auto` とすると、ロケールに応じて日本語または英語になります。カラーは既定で有効、プレイ中のカーソル表示は既定で無効です。主な設定とゲーム内の操作は[案内書](rogue_ja.html)をご覧ください。日本語表示にはUTF-8ロケールとワイド文字対応のcursesが必要です。
+複数の設定はカンマで区切ります。表示言語を省略するか `language=auto` とすると、ロケールに応じて日本語または英語になります。カラーは既定で有効、プレイ中のカーソル表示は既定で無効です。主な設定とゲーム内の操作は[【運命の洞窟】への案内書](rogue_ja.html)をご覧ください。日本語表示にはUTF-8ロケールとワイド文字対応のcursesが必要です。
 
 ## インストールと保存先の指定（任意）
 
