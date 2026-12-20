@@ -151,8 +151,10 @@ jobs:
       - name: Windows replay supervisor test
         run: |
           set -euo pipefail
+          # Link to an ASCII path first; test replay from the Unicode path.
+          gcc -I/ucrt64/include/pdcurses -DPDC_WIDE=1 src/jec_win_replay.c tests/win_replay_native.c -lshell32 -o replay_probe.exe
           mkdir -p '再プレイ Rogue 5.4'
-          gcc -I/ucrt64/include/pdcurses -DPDC_WIDE=1 src/jec_win_replay.c tests/win_replay_native.c -lshell32 -o '再プレイ Rogue 5.4/replay_probe.exe'
+          mv replay_probe.exe '再プレイ Rogue 5.4/'
           './再プレイ Rogue 5.4/replay_probe.exe'
 
       - name: Verify native score and reverse attributes
