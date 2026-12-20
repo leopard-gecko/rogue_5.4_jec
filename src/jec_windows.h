@@ -24,6 +24,7 @@ int jec_win_regular(int);
 int jec_win_lock(int);
 int jec_win_unlock(int);
 int jec_win_delete_save(int);
+int jec_win_replace_record(const char *, const char *, int *);
 int jec_win_setenv(const char *, const char *, int);
 const char *jec_win_username(void);
 int jec_win_japanese(void);

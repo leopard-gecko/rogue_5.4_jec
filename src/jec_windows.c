@@ -263,6 +263,43 @@ int jec_win_delete_save(int fd)
                                       &info, sizeof info) != 0;
 }
 
+/* The existing record was read with an exclusive handle. Check that the
+ * path still identifies that file; close the exclusive handle immediately
+ * before the Unicode same-volume replacement. MoveFileExW never truncates
+ * the old file and does not copy across volumes without COPY_ALLOWED. */
+int jec_win_replace_record(const char *temp, const char *path, int *previous)
+{
+    wchar_t *wt = wide_path(temp), *wp = wide_path(path);
+    HANDLE at_path = INVALID_HANDLE_VALUE;
+    BY_HANDLE_FILE_INFORMATION old, now;
+    DWORD attr;
+    int rc = 0;
+    if (!wt || !wp || !jec_win_regular(*previous)) goto done;
+    attr = GetFileAttributesW(wp);
+    if (attr == INVALID_FILE_ATTRIBUTES ||
+        (attr & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
+        goto done;
+    at_path = path_handle(wp);
+    if (at_path == INVALID_HANDLE_VALUE ||
+        !GetFileInformationByHandle(handle_of(*previous), &old) ||
+        !GetFileInformationByHandle(at_path, &now) ||
+        old.dwVolumeSerialNumber != now.dwVolumeSerialNumber ||
+        old.nFileIndexHigh != now.nFileIndexHigh ||
+        old.nFileIndexLow != now.nFileIndexLow || now.nNumberOfLinks != 1)
+        goto done;
+    CloseHandle(at_path); at_path = INVALID_HANDLE_VALUE;
+    if (_close(*previous) != 0) { *previous = -1; goto done; }
+    *previous = -1;
+    if (MoveFileExW(wt, wp, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        rc = 1;
+    else
+        win_error();
+done:
+    if (at_path != INVALID_HANDLE_VALUE) CloseHandle(at_path);
+    free(wt); free(wp);
+    return rc;
+}
+
 int jec_win_lock(int fd)
 {
     OVERLAPPED ov;

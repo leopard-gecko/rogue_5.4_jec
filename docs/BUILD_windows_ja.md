@@ -7,7 +7,7 @@ Windows 10/11 x64を対象とします。起動方法、セーブ・スコア、
 MSYS2 UCRT64シェルで次を実行します。
 
 ```sh
-pacman -S --needed make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils mingw-w64-ucrt-x86_64-pdcurses
+pacman -S --needed make diffutils mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils mingw-w64-ucrt-x86_64-pdcurses
 make
 ```
 

@@ -2,7 +2,7 @@
 Usage: python3 tests/file_safety_pty.py ./rogue
 All operations use isolated, writable temporary directories.
 """
-import os, sys, tempfile, subprocess
+import os, sys, tempfile, subprocess, resource
 from pathlib import Path
 import pexpect as px
 
@@ -14,9 +14,9 @@ def env(d, lang="en", record=None, opts=""):
     if record is not None: e["ROGUE_RECORD"] = str(record)
     return e
 
-def play(d, lang="en", record=None, opts="", args=()):
+def play(d, lang="en", record=None, opts="", args=(), preexec_fn=None):
     a = px.spawn(exe, list(args), cwd=d, env=env(d,lang,record,opts),
-                 dimensions=(24,80), encoding="utf-8", timeout=8)
+                 dimensions=(24,80), encoding="utf-8", timeout=8, preexec_fn=preexec_fn)
     a.expect_exact("経験: 1/0" if lang=="ja" else "Exp: 1/0")
     return a
 
@@ -30,13 +30,17 @@ def finish(a, expected=0):
 def save(a, lang="en", filename="rogue.save"):
     a.send("S"); a.expect_exact(filename); a.send("y"); finish(a)
 
-def quit_game(a, lang="en", failed=False):
+def quit_game(a, lang="en", failed=False, replay=False):
     a.send("Q")
     prompt = "本当に終了" if lang=="ja" else "Really quit?"
     more = "--続く--" if lang=="ja" else "--More--"
     while a.expect_exact([prompt, more]) == 1:
         a.send(" ")
     a.send("y"); a.expect_exact("その他のキーで終了]" if lang=="ja" else "to replay]")
+    if replay:
+        a.send("r")
+        a.expect_exact("経験: 1/0" if lang=="ja" else "Exp: 1/0")
+        return
     a.send(" "); tail = finish(a)
     failure = "操作記録を書き込めませんでした" if lang=="ja" else "no record of this game could be written"
     assert (failure in tail) == failed, repr(tail)
@@ -113,7 +117,7 @@ for lang in ("en","ja"):
         (root/"alias").symlink_to(root, target_is_directory=True)
         quit_game(play(d,lang,record="alias/rogue.save"),lang,failed=True)
         assert not default.exists()
-        # Verify legitimate operation record, then refuse to overwrite it.
+        # Verify a genuine record, then replace it with a different game.
         rec = root/"冒険🍎.rec"
         quit_game(play(d,lang,record=rec.name),lang)
         contents = rec.read_bytes()
@@ -121,6 +125,61 @@ for lang in ("en","ja"):
                      dimensions=(24,80),encoding="utf-8",timeout=8)
         a.expect_exact("The game ends as its file says"); finish(a)
         assert rec.read_bytes()==contents
+        a = play(d,lang,record=rec.name)
+        a.send(".")
+        quit_game(a,lang,replay=True)
+        updated = rec.read_bytes()
+        assert updated != contents
+        a.send("..")
+        quit_game(a,lang)
+        latest = rec.read_bytes()
+        assert latest != updated
+        a = px.spawn(exe,[rec.name],cwd=d,env=env(d,lang,record=rec.name),
+                     dimensions=(24,80),encoding="utf-8",timeout=8)
+        a.expect_exact("The game ends as its file says"); finish(a)
+        assert rec.read_bytes()==latest
+        # A true save at an unreserved filename and damaged or foreign
+        # record-like files must not be overwritten.
+        for name, data in (("other-save.rec", original),
+                           ("truncated.rec", latest[:-1]),
+                           ("corrupt.rec", latest[:-1]+bytes([latest[-1]^1])),
+                           ("foreign.rec", latest[:1]+bytes([latest[1]^1])+latest[2:]),
+                           ("empty.rec", b"")):
+            target = root/name
+            target.write_bytes(data)
+            quit_game(play(d,lang,record=name),lang,failed=True)
+            assert target.read_bytes()==data
+        # A valid record with another name via symlink or hard link remains
+        # protected, even when its actual content passes the format check.
+        sym = root/"symlink.rec"; sym.symlink_to(rec)
+        quit_game(play(d,lang,record=sym.name),lang,failed=True)
+        assert sym.is_symlink() and rec.read_bytes()==latest
+        hard = root/"hard.rec"; os.link(rec, hard)
+        quit_game(play(d,lang,record=hard.name),lang,failed=True)
+        assert hard.read_bytes()==latest and rec.read_bytes()==latest
+        hard.unlink()
+        rec.chmod(0o400)
         quit_game(play(d,lang,record=rec.name),lang,failed=True)
-        assert rec.read_bytes()==contents
-        print(lang, "missing/truncated/corrupt save, score protection, record collision, normal save/restore and verification PASS",flush=True)
+        assert rec.read_bytes()==latest
+        rec.chmod(0o600)
+        quit_game(play(d,lang,record=score.name),lang,failed=True)
+        assert score.is_file()
+        # Failed temporary creation: occupy all deterministic names for the
+        # game's PID. A legitimate earlier record must remain unchanged.
+        a = play(d,lang,record=rec.name)
+        temp_names = [root/f".rogue-record-{a.pid}-{i}.tmp" for i in range(128)]
+        for p in temp_names:
+            p.write_bytes(b"occupied")
+        quit_game(a,lang,failed=True)
+        assert rec.read_bytes()==latest
+        assert all(p.read_bytes()==b"occupied" for p in temp_names)
+        for p in temp_names:
+            p.unlink()
+        # Force an actual short write/close failure after creating the
+        # temporary record. The existing bytes and score file survive.
+        def limit_file():
+            resource.setrlimit(resource.RLIMIT_FSIZE, (16, 16))
+        quit_game(play(d,lang,record=rec.name,preexec_fn=limit_file),lang,failed=True)
+        assert rec.read_bytes()==latest
+        assert not list(root.glob(".rogue-record-*.tmp"))
+        print(lang, "save/score/link protection, record replacement and replay, corrupt record rejection, failed update preserves old record PASS",flush=True)

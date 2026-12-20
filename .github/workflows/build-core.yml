@@ -140,6 +140,7 @@ jobs:
           update: true
           install: >-
             make
+            diffutils
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-binutils
             mingw-w64-ucrt-x86_64-pdcurses
@@ -156,6 +157,12 @@ jobs:
           mkdir -p '再プレイ Rogue 5.4'
           mv replay_probe.exe '再プレイ Rogue 5.4/'
           './再プレイ Rogue 5.4/replay_probe.exe'
+
+      - name: Verify native Unicode file adapter
+        run: |
+          set -euo pipefail
+          gcc -std=gnu89 -DPDC_WIDE=1 -DPDC_FORCE_UTF8=1 -I/ucrt64/include/pdcurses -Isrc tests/win_files_native.c src/jec_windows.c src/jec_win_modes.c -lshell32 -ladvapi32 -o win_files_native.exe
+          ./win_files_native.exe
 
       - name: Verify native score and reverse attributes
         # Use a real 80x24 pseudoconsole, not the Actions output pipe.

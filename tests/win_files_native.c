@@ -19,7 +19,7 @@ int main(void)
     static const wchar_t leaf[] = L"\x5192\x967a\x8005\x2694\xd83c\xdf4e.save";
     static const char expected[] = "冒険者⚔🍎.save";
     wchar_t tmp[MAX_PATH], dir[MAX_PATH], wp[MAX_PATH], ws[MAX_PATH];
-    char path[4*MAX_PATH] = "", score[4*MAX_PATH] = "", alias[4*MAX_PATH] = "", data[4], *env = NULL;
+    char path[4*MAX_PATH] = "", score[4*MAX_PATH] = "", alias[4*MAX_PATH] = "", replacement[4*MAX_PATH] = "", data[4], *env = NULL;
     int fd = -1, other = -1, argc = 0, i, made = 0, rc = 1;
     char **argv = NULL;
     struct stat st;
@@ -59,6 +59,24 @@ int main(void)
     CHECK(_close(fd)==0); fd=-1;
     /* Merely inspecting a damaged save must not delete it. */
     CHECK(jec_win_stat(path,&st)==0 && st.st_size==3);
+    /* Native replacement with Japanese/emoji target and temporary sibling.
+       A missing temporary file must leave the old contents untouched. */
+    swprintf(ws,MAX_PATH,L"%ls\\replacement.tmp",dir);
+    CHECK(utf8(ws,replacement,sizeof replacement));
+    fd = jec_win_open(path,O_RDONLY);
+    CHECK(fd>=0);
+    CHECK(!jec_win_replace_record(replacement,path,&fd));
+    if (fd>=0) { _close(fd); fd=-1; }
+    CHECK(jec_win_stat(path,&st)==0 && st.st_size==3);
+    other = jec_win_open(replacement,O_WRONLY|O_CREAT|O_EXCL,0600);
+    CHECK(other>=0 && _write(other,"NEW",3)==3);
+    CHECK(_close(other)==0); other=-1;
+    fd = jec_win_open(path,O_RDONLY);
+    CHECK(fd>=0 && jec_win_replace_record(replacement,path,&fd) && fd==-1);
+    CHECK(jec_win_stat(replacement,&st)<0 && errno==ENOENT);
+    fd = jec_win_open(path,O_RDONLY);
+    CHECK(fd>=0 && _read(fd,data,3)==3 && memcmp(data,"NEW",3)==0);
+    CHECK(_close(fd)==0); fd=-1;
     fd = jec_win_open(path,O_RDONLY);
     CHECK(fd>=0);
     other = jec_win_open(score,O_RDWR|O_CREAT,0600);
@@ -79,13 +97,14 @@ int main(void)
     argv = jec_win_argv(&argc);
     CHECK(argv && argc>=1);
     if (argc>1) CHECK(argc==2 && strcmp(argv[1],expected)==0);
-    puts("PASS: Unicode filename/argv/environment, binary bytes, exclusive open, identity, lock and handle-based delete");
+    puts("PASS: Unicode filename/argv/environment, binary bytes, exclusive open, identity, atomic replacement, lock and handle-based delete");
     rc=0;
 done:
     if (fd>=0) _close(fd);
     if (other>=0) _close(other);
     if (*path) jec_win_unlink(path);
     if (*score) jec_win_unlink(score);
+    if (*replacement) jec_win_unlink(replacement);
     if (made) RemoveDirectoryW(dir);
     SetEnvironmentVariableW(L"ROGUE54_UNICODE_PROBE",NULL);
     free(env);

@@ -424,7 +424,7 @@ static bool Pass_ok;			/* the wizard's password was given when
  * How the game in the file read ended, when the file is a record: what
  * score() was given, and the level
  */
-static struct {
+static struct rg_end_state {
     int e_flags, e_monst, e_level;
     unsigned long e_amount;
 } End;
@@ -474,7 +474,7 @@ static char *Pnames[NFILES];
  * the file by rg_load() in one restored.  It is written at the head of
  * every file the game makes.
  */
-static struct {
+static struct rg_start_state {
     bool s_started;			/* how the game started is noted */
     long s_dnum;
     int s_lines, s_cols, s_erase, s_kill, s_wizard, s_pass;
@@ -1002,6 +1002,123 @@ OUTFILE f;
     return rg_put(f, Safe_check, "play", 0, (unsigned long) 0, 0);
 }
 
+/* Parse a decrypted file into caller-owned state. No game input, password
+ * prompts, replay, or global state changes are permitted by this helper.
+ * The restore and replacement paths must accept the same file format. */
+enum rg_parse_status { RG_BAD, RG_FORMAT, RG_LINES, RG_OK };
+struct rg_header {
+    struct rg_start_state start;
+    struct rg_end_state end;
+    long restores;
+    unsigned long check;
+    bool verifying;
+    char *keys;
+};
+
+static enum rg_parse_status
+rg_parse(char *data, long got, struct rg_header *h)
+{
+    char *keys, *hole = NULL;
+    int form, n, i;
+    unsigned long sum;
+    bool bad;
+    char how[MAXSTR], hbuf[MAXSTR];
+    int *head[] = { &h->start.s_lines, &h->start.s_cols,
+                    &h->start.s_erase, &h->start.s_kill,
+                    &h->start.s_wizard, &h->start.s_pass };
+
+    if (got < (long) strlen(version) + 1 ||
+        memcmp(data, version, strlen(version) + 1) != 0)
+        return RG_BAD;
+    keys = data + strlen(version) + 1;
+    n = -1;
+    bad = sscanf(keys, "keys %9d %18ld%n", &form, &h->start.s_dnum, &n) != 2
+        || n < 0 || (GDNUMTYPE) h->start.s_dnum != h->start.s_dnum;
+    if (!bad && form != GFORMAT)
+        return RG_FORMAT;
+    if (!bad)
+        keys += n;
+    h->start.s_lines = GLINES;
+    h->start.s_cols = GCOLS;
+    for (i = FIRSTHEAD; i < NHEAD && !bad; i++)
+        bad = (keys = rd_int(keys, head[i])) == NULL;
+    for (i = 0; i < NOPTS && !bad; i++)
+        bad = (keys = rd_int(keys, &h->start.s_opt[i])) == NULL
+            || (i < NBOPTS && (h->start.s_opt[i] & ~1) != 0);
+    n = -1;
+    bad = bad || sscanf(keys, " %18ld %8lx%n", &h->restores, &h->check, &n) != 2
+        || n < 0 || !rd_sum(keys + n, &sum);
+    if (!bad) {
+        hole = keys + n + 1;
+        n += 1 + SUMLEN;
+    }
+    bad = bad || sum != rg_sum(data, got, hole)
+        || !GOKSIZE(h->start.s_lines, h->start.s_cols)
+        || h->start.s_erase < 0 || h->start.s_erase > 255
+        || h->start.s_kill < 0 || h->start.s_kill > 255
+        || (h->start.s_wizard & ~1) != 0 || (h->start.s_pass & ~1) != 0
+        || OPTBAD(h->start.s_opt[NOPTS - 1])
+        || (h->restores < 0 || h->restores > 1000000000L)
+        || (keys = rd_str(keys + n + 1, data + got, hbuf)) == NULL
+        || sscanf(hbuf, "%79s %9d %18lu %9d %9d", how, &h->end.e_flags,
+                  &h->end.e_amount, &h->end.e_monst, &h->end.e_level) != 5
+        || (strcmp(how, "play") != 0 && strcmp(how, "score") != 0);
+    for (i = 0; i < NNAMES && !bad; i++)
+        bad = (keys = rd_str(keys, data + got, h->start.s_name[i])) == NULL
+            || !rg_ok_str(h->start.s_name[i]);
+    if (bad || data + got - keys > MAXKEYS)
+        return RG_BAD;
+    if (h->start.s_lines != NUMLINES)
+        return RG_LINES;
+    h->verifying = strcmp(how, "score") == 0;
+    h->keys = keys;
+    return RG_OK;
+}
+
+/* Read the existing record with the actual format parser. Record output
+ * uses the zero Frob prefix, unlike saved games; no encryption state is
+ * changed here (the live game has already reset Frob to zero).
+ * This checks structural integrity, not whether its score was earned. */
+static int
+rg_previous_record(int fd)
+{
+    char marker, *data;
+    long size, got;
+    struct rg_header h;
+#ifdef _WIN32
+    struct _stat64 sb;
+    if (!jec_win_regular(fd) || jec_win_same_file(fd, GSCOREFD)
+        || _fstat64(fd, &sb) < 0)
+        return FALSE;
+#else
+    struct stat sb, score;
+    if (fstat(fd, &sb) < 0 || !S_ISREG(sb.st_mode)
+        || sb.st_uid != getuid() || sb.st_nlink != 1 || !(sb.st_mode & S_IWUSR)
+        || (fstat(GSCOREFD, &score) == 0 && sb.st_dev == score.st_dev
+            && sb.st_ino == score.st_ino))
+        return FALSE;
+#endif
+    if (sb.st_size <= (long) strlen(version) + 1 ||
+        sb.st_size > MAXKEYS + 4097L)
+        return FALSE;
+    if (lseek(fd, 0L, SEEK_SET) < 0 || read(fd, &marker, 1) != 1 || marker != 0)
+        return FALSE;
+    size = (long) sb.st_size - 1;
+    data = malloc((size_t) size + 1);
+    if (!data)
+        return FALSE;
+    got = encread(data, (unsigned int) size, fd);
+    data[size] = 0;
+    memset(&h, 0, sizeof h);
+    if (got == size && rg_parse(data, got, &h) == RG_OK &&
+        h.verifying && h.end.e_flags >= 0 && h.end.e_flags <= 3) {
+        free(data);
+        return TRUE;
+    }
+    free(data);
+    return FALSE;
+}
+
 /*
  * rg_load:
  *	Read a saved game or a record from inf: size bytes, from the
@@ -1030,83 +1147,43 @@ rg_load(inf, size)
 int inf;
 long size;
 {
-    register char *data, *keys;
-    int form, n;
+    char *data, *keys;
     long got;
-    char *hole = NULL;
-    unsigned long sum;
-    register int i;
-    bool bad;
-    char how[MAXSTR], hbuf[MAXSTR];
+    enum rg_parse_status status;
+    struct rg_header h;
 #ifdef TIOCGWINSZ
     struct winsize ws;
 #endif
 
     if (size > MAXKEYS + 4096 || size < (long) strlen(version) + 1
-	|| (data = malloc((unsigned int) size + 1)) == NULL)
+        || (data = malloc((unsigned int) size + 1)) == NULL)
     {
-	printf(JSTR("セーブファイルが破損しています。\n", "Sorry, saved game is damaged.\n"));
-	return FALSE;
+        printf(JSTR("セーブファイルが破損しています。\n", "Sorry, saved game is damaged.\n"));
+        return FALSE;
     }
     got = encread(data, (unsigned int) size, inf);
-    data[got < 0 ? 0 : got] = '\0';
-    keys = data + strlen(version) + 1;
-    n = -1;
-    bad = got != size
-	|| sscanf(keys, "keys %9d %18ld%n", &form, &Start.s_dnum, &n) != 2
-	|| n < 0
-	|| (GDNUMTYPE) Start.s_dnum != Start.s_dnum;
-    if (!bad && form != GFORMAT) {
-        printf(JSTR("このセーブ・操作記録の形式には対応していません。\n",
-                    "Unsupported save or record format.\n"));
+    data[size] = '\0';
+    memset(&h, 0, sizeof h);
+    status = got == size ? rg_parse(data, got, &h) : RG_BAD;
+    if (status != RG_OK) {
+        if (status == RG_FORMAT)
+            printf(JSTR("このセーブ・操作記録の形式には対応していません。\n",
+                        "Unsupported save or record format.\n"));
+        else if (status == RG_LINES)
+            printf(JSTR("このファイルは%d行で記録されています。この版は%d行に対応しています。\n",
+                        "This file uses %d lines. This version supports only %d.\n"),
+                   h.start.s_lines, NUMLINES);
+        else
+            printf(JSTR("セーブファイルが破損しています。\n", "Sorry, saved game is damaged.\n"));
         free(data);
         return FALSE;
     }
-    if (!bad)
-	keys += n;
-    Start.s_lines = GLINES;		/* for a file that has no size in it */
-    Start.s_cols = GCOLS;
-    for (i = FIRSTHEAD; i < NHEAD && !bad; i++)
-	bad = (keys = rd_int(keys, Head[i])) == NULL;
-    for (i = 0; i < NOPTS && !bad; i++)
-	bad = (keys = rd_int(keys, &Start.s_opt[i])) == NULL
-	    || (i < NBOPTS && (Start.s_opt[i] & ~1) != 0);
-    n = -1;
-    bad = bad || sscanf(keys, " %18ld %8lx%n", &Restores, &Check, &n) != 2
-	|| n < 0 || !rd_sum(keys + n, &sum);
-    if (!bad)
-    {
-	hole = keys + n + 1;
-	n += 1 + SUMLEN;
-    }
-    bad = bad || sum != rg_sum(data, got, hole)
-	|| !GOKSIZE(Start.s_lines, Start.s_cols)
-	|| Start.s_erase < 0 || Start.s_erase > 255
-	|| Start.s_kill < 0 || Start.s_kill > 255
-	|| (Start.s_wizard & ~1) != 0 || (Start.s_pass & ~1) != 0
-	|| OPTBAD(Start.s_opt[NOPTS - 1])
-	|| Restores < 0 || Restores > 1000000000L
-	|| (keys = rd_str(keys + n + 1, data + got, hbuf)) == NULL
-	|| sscanf(hbuf, "%79s %9d %18lu %9d %9d", how, &End.e_flags,
-	    &End.e_amount, &End.e_monst, &End.e_level) != 5
-	|| (strcmp(how, "play") != 0 && strcmp(how, "score") != 0);
-    for (i = 0; i < NNAMES && !bad; i++)
-	bad = (keys = rd_str(keys, data + got, Start.s_name[i])) == NULL
-	    || !rg_ok_str(Start.s_name[i]);
-    if (bad || data + got - keys > MAXKEYS)
-    {
-	printf(JSTR("セーブファイルが破損しています。\n", "Sorry, saved game is damaged.\n"));
-	free(data);
-	return FALSE;
-    }
-    if (Start.s_lines != NUMLINES)
-    {
-        printf(JSTR("このファイルは%d行で記録されています。この版は%d行に対応しています。\n", "This file uses %d lines. This version supports only %d.\n"),
-            Start.s_lines, NUMLINES);
-        free(data);
-        return FALSE;
-    }
-    Verifying = strcmp(how, "score") == 0;
+    Start = h.start;
+    End = h.end;
+    Restores = h.restores;
+    Check = h.check;
+    Verifying = h.verifying;
+    keys = h.keys;
     if (Verifying && (Start.s_wizard || Start.s_pass))
     {
 	printf("The game was played by a wizard, and is not checked.\n");
@@ -1353,6 +1430,104 @@ bool ok;
     exit(0);
 }
 
+/* Write and close a freshly and exclusively created output file. */
+static int
+rg_write_record(int fd, GAMOUNT amount, int flags, int monst)
+{
+    OUTFILE f;
+    bool made;
+#ifndef _WIN32
+    struct stat sb;
+#endif
+#ifdef _WIN32
+    if (!jec_win_regular(fd) || jec_win_same_file(fd, GSCOREFD)
+#else
+    if (fstat(fd, &sb) < 0 || !S_ISREG(sb.st_mode)
+        || sb.st_uid != getuid() || sb.st_nlink != 1
+#endif
+        || (f = OUTOPEN(fd), OUTBAD(f))) {
+        close(fd);
+        return FALSE;
+    }
+    GSTARTFILE(f);
+    made = rg_put(f, rg_state(FALSE), "score", flags,
+                  (unsigned long) amount, (int) monst);
+    return OUTCLOSE(f) == 0 && made;
+}
+
+/* Create an adjacent temporary name, never opening an existing name for
+ * writing. Same-directory rename avoids cross-filesystem copying. */
+static int
+rg_record_temp(const char *path, char **name)
+{
+    unsigned i;
+    const char *slash = strrchr(path, '/');
+    size_t prefix, size;
+    int fd = -1;
+    char *p;
+#ifdef _WIN32
+    const char *backslash = strrchr(path, '\\');
+    if (backslash && (!slash || backslash > slash)) slash = backslash;
+#endif
+    prefix = slash ? (size_t) (slash - path + 1) : 0;
+#ifdef _WIN32
+    if (!prefix && path[0] && path[1] == ':') prefix = 2;
+#endif
+    size = prefix + 64;
+    p = malloc(size);
+    if (!p) return -1;
+    memcpy(p, path, prefix);
+    for (i = 0; i < 128; i++) {
+        snprintf(p + prefix, size - prefix, ".rogue-record-%lu-%u.tmp",
+                 (unsigned long) getpid(), i);
+        if (jec_reserved_record_path(p)) continue;
+        fd = open(p, O_WRONLY|O_CREAT|O_EXCL|O_NONBLOCK|O_NOFOLLOW, 0600);
+        if (fd >= 0) {
+            *name = p;
+            return fd;
+        }
+        if (errno != EEXIST) break;
+    }
+    free(p);
+    return -1;
+}
+
+/* Recheck the original pathname and file identity before replacement.
+ * Never truncate the old file. A failed write or rename keeps it intact. */
+static int
+rg_replace_record(const char *path, GAMOUNT amount, int flags, int monst)
+{
+    char *temp = NULL;
+    int previous = -1, fd, result = FALSE;
+#ifndef _WIN32
+    struct stat old, at_path;
+#endif
+    previous = open(path, O_RDONLY|O_NONBLOCK|O_NOFOLLOW);
+    if (previous < 0 || !rg_previous_record(previous))
+        goto done;
+    fd = rg_record_temp(path, &temp);
+    if (fd < 0 || !rg_write_record(fd, amount, flags, monst))
+        goto done;
+    if (jec_reserved_record_path(path) || !rg_previous_record(previous))
+        goto done;
+#ifdef _WIN32
+    result = jec_win_replace_record(temp, path, &previous);
+#else
+    if (fstat(previous, &old) == 0 && lstat(path, &at_path) == 0 &&
+        S_ISREG(at_path.st_mode) && at_path.st_uid == getuid() &&
+        (at_path.st_mode & S_IWUSR) && at_path.st_nlink == 1 && old.st_dev == at_path.st_dev &&
+        old.st_ino == at_path.st_ino)
+        result = rename(temp, path) == 0;
+#endif
+done:
+    if (previous >= 0) close(previous);
+    if (temp) {
+        if (!result) unlink(temp);
+        free(temp);
+    }
+    return result;
+}
+
 /*
  * rg_result:
  *	score() is about to record a game that ended with a score of
@@ -1376,8 +1551,9 @@ bool ok;
  *	a reader, nor anything another can have put there, nor a file
  *	with another name as well, which would be written over under
  *	that name too, nor the score file, which it would empty.
- *	For JEC, never replace an existing file, even an earlier record.
- *	The default, configured and selected save paths are reserved even
+ *	For JEC, replace only a structurally valid earlier record of this
+ *	build and file format, after the new record has been fully written.
+ *	The default, configured and selected save paths remain reserved even
  *	when no file exists. A newly created incomplete record is removed.
  *	A game with more keys than could be kept is not recorded, nor is one that was ended by a
  *	fault, which is scored as killed by a bug: there is no telling
@@ -1389,22 +1565,18 @@ GAMOUNT amount;
 int flags;
 short monst;
 {
-    register char *path;
-    register int rfd;
-    OUTFILE f;
-    bool made;
-    int result = FALSE;
-    struct stat sb;
+    char *path;
+    int rfd, result = FALSE;
 
-    if (flags < 0 || !Start.s_started)	/* only showing the scores */
-	return TRUE;
+    if (flags < 0 || !Start.s_started)
+        return TRUE;
     if (Verifying)
-	rg_verdict(End.e_flags == flags && End.e_amount == amount
-	    && End.e_monst == monst && !GFAULT(monst)
-	    && Played == Nplay && End.e_level == GLEVEL
-	    && rg_state(FALSE) == Check);
-    if (rg_playing())		/* no saved game holds its own end */
-	rg_refuse(JSTR("セーブファイルが破損しています。", "Sorry, saved game is damaged."));
+        rg_verdict(End.e_flags == flags && End.e_amount == amount
+            && End.e_monst == monst && !GFAULT(monst)
+            && Played == Nplay && End.e_level == GLEVEL
+            && rg_state(FALSE) == Check);
+    if (rg_playing())
+        rg_refuse(JSTR("セーブファイルが破損しています。", "Sorry, saved game is damaged."));
 #ifdef _WIN32
     path = jec_win_env("ROGUE_RECORD");
 #else
@@ -1417,31 +1589,14 @@ short monst;
     if (Keyroom < 0 || GFAULT(monst) || jec_reserved_record_path(path))
         goto done;
 
-    /* O_EXCL is essential: neither an existing save nor an arbitrary
-     * existing file may be truncated by a passive environment setting.
-     * Keep even a previous operation record; choose a new output name. */
     rfd = open(path, O_WRONLY|O_CREAT|O_EXCL|O_NONBLOCK|O_NOFOLLOW, 0600);
-    if (rfd < 0) goto done;
-#ifdef _WIN32
-    if (!jec_win_regular(rfd) || jec_win_same_file(rfd, GSCOREFD)
-        || (f = OUTOPEN(rfd), OUTBAD(f)))
-#else
-    if (fstat(rfd, &sb) < 0 || (sb.st_mode & S_IFMT) != S_IFREG
-        || sb.st_uid != getuid() || sb.st_nlink != 1
-        || (f = OUTOPEN(rfd), OUTBAD(f)))
-#endif
-    {
-        close(rfd);
-        unlink(path);  /* Only a file exclusively created above. */
+    if (rfd < 0) {
+        if (errno == EEXIST)
+            result = rg_replace_record(path, amount, flags, monst);
         goto done;
     }
-    GSTARTFILE(f);
-    made = rg_put(f, rg_state(FALSE), "score", flags,
-                  (unsigned long) amount, (int) monst);
-    if (OUTCLOSE(f) != 0 || !made)
-        unlink(path);
-    else
-        result = TRUE;
+    result = rg_write_record(rfd, amount, flags, monst);
+    if (!result) unlink(path);
 done:
 #ifdef _WIN32
     free(path);

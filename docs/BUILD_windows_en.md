@@ -7,7 +7,7 @@ Targets Windows 10/11 x64. See the [Windows README](../windows/README_en.txt) fo
 In the MSYS2 UCRT64 shell:
 
 ```sh
-pacman -S --needed make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils mingw-w64-ucrt-x86_64-pdcurses
+pacman -S --needed make diffutils mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils mingw-w64-ucrt-x86_64-pdcurses
 make
 ```
 
