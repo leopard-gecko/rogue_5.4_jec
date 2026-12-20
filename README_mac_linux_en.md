@@ -7,11 +7,11 @@
 To use the Homebrew distribution:
 
 ```sh
-brew install leopard-gecko/game/rogue
-rogue
+brew install leopard-gecko/game/rogue54
+rogue54
 ```
 
-The wizard-capable edition can be installed with `brew install leopard-gecko/game/rogue-wizard` and started with `rogue-wizard`. Both editions use the same default filenames, but saved games must be resumed with the edition that created them. Scores can be shared. Use a separate working directory for other versions, including 5.4.5. For the Homebrew editions, replace `./rogue` with `rogue` or `rogue-wizard` in the examples below.
+The wizard-capable edition can be installed with `brew install leopard-gecko/game/rogue54-wizard` and started with `rogue54-wizard`. Both editions use the same default filenames, but saved games must be resumed with the edition that created them. Scores can be shared. Use a separate working directory for other versions, including 5.4.5. This edition can coexist with the core Homebrew `rogue` Formula. Rogue 5.4.5 save and score files are incompatible with this edition. For the Homebrew editions, replace `./rogue` with `rogue54` or `rogue54-wizard` in the examples below.
 
 ## Building and starting
 

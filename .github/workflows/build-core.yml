@@ -82,7 +82,13 @@ jobs:
 
       - name: Verify standard and wizard-capable data handling
         if: matrix.name == 'linux-x64'
-        run: /usr/bin/python3 tests/homebrew_pty.py ./dist/rogue ./dist/rogue-wizard
+        run: |
+          set -euo pipefail
+          stage=$(mktemp -d)
+          trap 'rm -rf "$stage"' EXIT
+          cp dist/rogue "$stage/rogue54"
+          cp dist/rogue-wizard "$stage/rogue54-wizard"
+          /usr/bin/python3 tests/homebrew_pty.py "$stage/rogue54" "$stage/rogue54-wizard"
 
       - name: Verify authenticated wizard replay
         if: matrix.name == 'linux-x64'

@@ -1,8 +1,9 @@
-class RogueWizard < Formula
+class Rogue54Wizard < Formula
   desc "Rogue 5.4 with wizard mode, Japanese/English, and color"
   homepage "@HOMEPAGE@"
   url "@SOURCE_URL@"
   version "@VERSION@"
+  version_scheme 1
   sha256 "@SHA256@"
 
   on_linux do
@@ -14,13 +15,21 @@ class RogueWizard < Formula
     ENV.append "CPPFLAGS", "-DMASTER"
     # Build with the standard data basename, and rename only the installed executable.
     system "make", "PROGRAM=rogue", "FILEDIR=."
-    bin.install "rogue" => "rogue-wizard"
+    bin.install "rogue" => "rogue54-wizard"
     doc.install "README_mac_linux_ja.md", "README_mac_linux_en.md",
                 "rogue_ja.html", "rogue_en.html", "rogue_ja.txt", "rogue_en.txt", "LICENSE.TXT"
   end
 
+  def caveats
+    <<~EOS
+      Rogue 5.4.5 save and score files are not compatible with this edition.
+      Use a separate working directory for each version when launching directly.
+      If using Rogue for macOS, update the launcher together with this Formula.
+    EOS
+  end
+
   test do
-    system "#{bin}/rogue-wizard", "-s"
+    system "#{bin}/rogue54-wizard", "-s"
     assert_predicate testpath/"rogue.scr", :file?
   end
 end

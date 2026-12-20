@@ -6,7 +6,8 @@ from pathlib import Path
 import re
 import tarfile
 
-FORMULAS = ("rogue.rb", "rogue-wizard.rb")
+FORMULAS = {"rogue54.rb": "rogue.rb.in",
+            "rogue54-wizard.rb": "rogue-wizard.rb.in"}
 ASSET = "rogue-src.tar.gz"
 ROOT = "Rogue54_JEC/homebrew/templates/"
 
@@ -41,7 +42,7 @@ def main():
             for filename in FORMULAS:
                 # Use the templates INSIDE the staged tarball, not another branch
                 # or the runner's working directory. Never extract arbitrary paths.
-                name = ROOT + filename + ".in"
+                name = ROOT + FORMULAS[filename]
                 members = [m for m in source.getmembers() if m.name == name]
                 if len(members) != 1 or not members[0].isfile() or members[0].size > 65536:
                     raise ValueError(f"invalid or missing archive template: {name}")

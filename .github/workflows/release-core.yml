@@ -60,8 +60,8 @@ jobs:
           python3 scripts/generate-homebrew-formulas.py \
             --repository "$GITHUB_REPOSITORY" --tag "$TAG" \
             --source release/source/rogue-src.tar.gz --output-dir homebrew-formulas
-          ruby -c homebrew-formulas/rogue.rb
-          ruby -c homebrew-formulas/rogue-wizard.rb
+          ruby -c homebrew-formulas/rogue54.rb
+          ruby -c homebrew-formulas/rogue54-wizard.rb
 
       - uses: actions/upload-artifact@v6
         with:

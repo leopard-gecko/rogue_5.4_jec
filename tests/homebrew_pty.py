@@ -42,10 +42,18 @@ with tempfile.TemporaryDirectory() as d:
         p.expect_exact("Really quit?")
         p.send("y")
         p.expect_exact("to replay]")
+        # Re-exec must find the renamed installed binary.
+        p.send("r")
+        p.expect_exact("Exp: 1/0")
+        p.send("Q")
+        p.expect_exact("Really quit?")
+        p.send("y")
+        p.expect_exact("to replay]")
         p.send(" ")
         finish(p)
         score = (path / "rogue.scr").read_bytes()
         finish(launch(other, ("-s",), "Top Ten Scores:"))
         assert (path / "rogue.scr").read_bytes() == score
-        assert not list(path.glob("rogue-wizard.*"))
-print("PASS: both Homebrew build variants, same-edition restore, cross-edition rejection without data loss and shared scores")
+        for basename in ("rogue-wizard", "rogue54", "rogue54-wizard"):
+            assert not list(path.glob(basename + ".*")), basename
+print("PASS: both Homebrew build variants, same-edition restore, cross-edition rejection without data loss, replay and shared scores")

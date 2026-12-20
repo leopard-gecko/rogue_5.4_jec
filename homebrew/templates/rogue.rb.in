@@ -1,8 +1,9 @@
-class Rogue < Formula
+class Rogue54 < Formula
   desc "Rogue 5.4 with Japanese/English, color, and modern OS support"
   homepage "@HOMEPAGE@"
   url "@SOURCE_URL@"
   version "@VERSION@"
+  version_scheme 1
   sha256 "@SHA256@"
 
   on_linux do
@@ -12,13 +13,22 @@ class Rogue < Formula
 
   def install
     system "make", "PROGRAM=rogue", "FILEDIR=."
-    bin.install "rogue"
+    # Keep the standard data basename; rename only the installed executable.
+    bin.install "rogue" => "rogue54"
     doc.install "README_mac_linux_ja.md", "README_mac_linux_en.md",
                 "rogue_ja.html", "rogue_en.html", "rogue_ja.txt", "rogue_en.txt", "LICENSE.TXT"
   end
 
+  def caveats
+    <<~EOS
+      Rogue 5.4.5 save and score files are not compatible with this edition.
+      Use a separate working directory for each version when launching directly.
+      If using Rogue for macOS, update the launcher together with this Formula.
+    EOS
+  end
+
   test do
-    system "#{bin}/rogue", "-s"
+    system "#{bin}/rogue54", "-s"
     assert_predicate testpath/"rogue.scr", :file?
   end
 end

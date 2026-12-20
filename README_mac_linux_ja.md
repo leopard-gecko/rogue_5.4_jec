@@ -7,11 +7,11 @@
 Homebrew配布版を利用する場合：
 
 ```sh
-brew install leopard-gecko/game/rogue
-rogue
+brew install leopard-gecko/game/rogue54
+rogue54
 ```
 
-ウィザード対応版は `brew install leopard-gecko/game/rogue-wizard` でインストールし、`rogue-wizard` で起動できます。両版の既定ファイル名は同じですが、セーブは保存した版で再開してください。スコアは共用できます。5.4.5など別バージョンとは作業フォルダーを分けてください。以下の起動例では、Homebrew版の場合は `./rogue` を `rogue` または `rogue-wizard` に読み替えてください。
+ウィザード対応版は `brew install leopard-gecko/game/rogue54-wizard` でインストールし、`rogue54-wizard` で起動できます。両版の既定ファイル名は同じですが、セーブは保存した版で再開してください。スコアは共用できます。5.4.5など別バージョンとは作業フォルダーを分けてください。Homebrew本家の `rogue` と共存できます。5.4.5のセーブ・スコアとは互換性がありません。以下の起動例では、Homebrew版の場合は `./rogue` を `rogue54` または `rogue54-wizard` に読み替えてください。
 
 ## ビルドと起動
 

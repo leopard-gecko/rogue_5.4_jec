@@ -23,19 +23,21 @@ with tempfile.TemporaryDirectory() as tmp:
 
     for tag, repo in (("v001", "example/rogue_5.4_jec"), ("v042", "other-owner/rogue")):
         generate(tag, repo)
-        assert sorted(p.name for p in out.iterdir()) == ["rogue-wizard.rb", "rogue.rb"]
-        for filename, cls, exe in (("rogue.rb", "Rogue", "rogue"),
-                                   ("rogue-wizard.rb", "RogueWizard", "rogue-wizard")):
+        assert sorted(p.name for p in out.iterdir()) == ["rogue54-wizard.rb", "rogue54.rb"]
+        for filename, cls, exe in (("rogue54.rb", "Rogue54", "rogue54"),
+                                   ("rogue54-wizard.rb", "Rogue54Wizard", "rogue54-wizard")):
             text = (out / filename).read_text()
             assert text.startswith(f"class {cls} < Formula\n")
             assert f'url "https://github.com/{repo}/releases/download/{tag}/rogue-src.tar.gz"' in text
             assert f'version "5.4jec.{tag[1:]}"' in text
+            assert 'version_scheme 1' in text
+            assert "conflicts_with" not in text
             assert f'sha256 "{sha}"' in text
             assert 'system "make", "PROGRAM=rogue", "FILEDIR=."' in text
             assert f'system "#{{bin}}/{exe}", "-s"' in text
             assert 'testpath/"rogue.scr"' in text
-            assert ("-DMASTER" in text) == (exe == "rogue-wizard")
-            assert ("=> \"rogue-wizard\"" in text) == (exe == "rogue-wizard")
+            assert ("-DMASTER" in text) == (exe == "rogue54-wizard")
+            assert f'bin.install "rogue" => "{exe}"' in text
             assert not re.search(r"@[A-Z_]+@", text)
             if shutil.which("ruby"):
                 subprocess.run(["ruby", "-c", str(out / filename)], check=True)

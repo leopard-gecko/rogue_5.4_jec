@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory() as work:
     result = subprocess.run(cmd, cwd=build, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True)
     assert result.returncode == 0, result.stdout
-    exe = build / "rogue-wizard"
+    exe = build / "rogue54-wizard"
     (build / "rogue").rename(exe)
     for lang in ("en", "ja"):
         d = Path(work) / lang
