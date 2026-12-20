@@ -529,7 +529,8 @@ extern struct obj_info	Arm_info[], Pot_info[], Ring_info[],
  */
 
 char *jec_message_name(THING *obj, bool drop);
-int jec_fullmsg(const char *fmt, ...);
+int jec_message_more(int allow_escape);
+void jec_message_invalidate_page(void);
 int jec_get_label(char *opt, WINDOW *win);
 int jec_get_filename(char *opt, WINDOW *win);
 int jec_save_path(char *dest, const char *src, size_t len);

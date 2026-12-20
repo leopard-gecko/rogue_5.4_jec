@@ -549,6 +549,7 @@ jec_get_label(char *opt, WINDOW *win)
     int y, x, result;
     jec_cursor_push();
     getyx(win, y, x);
+    if (win == stdscr) jec_message_invalidate_page();
     result = editor_read(&e, win, y, x, "", MAXINP, FALSE, FALSE);
     if (result == NORM && e.len) strcpy(opt, e.text);
     wmove(win, y, x);
@@ -602,6 +603,7 @@ jec_get_filename(char *opt, WINDOW *win)
 
     jec_cursor_push();
     getyx(win, y, x);
+    if (!menu) jec_message_invalidate_page();
     if (menu) {
         wmove(win, LINES - 2, 0);
         wclrtoeol(win);
@@ -653,6 +655,7 @@ WINDOW *win;
         return jec_get_filename(opt, win);
 
     getyx(win, oy, ox);
+    if (win == stdscr) jec_message_invalidate_page();
     wrefresh(win);
     /*
      * loop reading in the string, and put it in a temporary buffer

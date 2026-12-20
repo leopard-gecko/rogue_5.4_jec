@@ -377,7 +377,7 @@ drop()
     }
     /* The original msg("you ") split the sentence and caused a
      * spurious More wait. Display subject and body as one message. */
-    jec_fullmsg(JSTR(Terse ? "%sを落とした。" : "あなたは%sを落とした。",
+    msg(JSTR(Terse ? "%sを落とした。" : "あなたは%sを落とした。",
                      Terse ? "dropped %s" : "you dropped %s"),
                 jec_message_name(obj, TRUE));
     if (nflytrap)

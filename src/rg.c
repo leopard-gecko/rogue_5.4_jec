@@ -37,10 +37,9 @@
 #define GMPOS		Mpos		/* where the message ends */
 #define GHUH		Huh		/* the last message */
 #define GHUHSIZE JEC_MSG_BYTES
-#define GMORE		JSTR("--続く--", "--More--")
 
 /* Files */
-#define GFORMAT		6		/* editor navigation has canonical keys */
+#define GFORMAT		7		/* complete logical messages / More boundaries */
 #define GOUTFD		0		/* encwrite() is given a descriptor */
 #define GSTARTFILE(f)	putc(0, f)	/* Frob, before encwrite() */
 #define GFILES		File_name
@@ -850,6 +849,7 @@ char *cp;
     if (GMSGWIN != GMAPWIN)
 	overwrite(GMAPWIN, GMSGWIN);
     sp = ctime(&Pmtime);
+    jec_message_invalidate_page();
     mvwprintw(GMSGWIN, 0, 0, "%s: %.24s", buf, sp == NULL ? "" : sp);
     wclrtoeol(GMSGWIN);
     wmove(GMSGWIN, y, x);
@@ -874,7 +874,6 @@ char *cp;
 bool
 save_game()
 {
-    register int x;
     WINDOW *map;
 
     /*
@@ -908,10 +907,7 @@ save_game()
 	 * game's next message wait for a space, and a game played back
 	 * has no such line and does not wait.
 	 */
-	x = GCOLS - jrogue_text_width(GMORE);
-	mvwaddstr(GMSGWIN, 0, GMPOS > x ? x : GMPOS, GMORE);
-	wrefresh(GMSGWIN);
-	wait_for(' ');
+	jec_message_more(FALSE);
 	msg("");
     }
     /*

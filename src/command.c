@@ -266,10 +266,7 @@ over:
 		when 'D': After = FALSE; discovered();
 		when CTRL('P'):
 		    After = FALSE;
-		    if (strlen(Huh) > COLS - 8)
-		        jec_fullmsg("%s", Huh);
-		    else
-		        msg("%s", Huh);
+		    msg("%s", Huh);
 		when CTRL('R'):
 		    After = FALSE;
 		    clearok(curscr,TRUE);

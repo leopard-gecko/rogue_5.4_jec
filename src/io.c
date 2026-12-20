@@ -19,31 +19,27 @@
  * msg:
  *	Display a message at the top of the screen.
  */
-#define MAXMSG	(NUMCOLS - 4)
-
+/* One logical message in either language. The top line, including
+ * any More marker, must leave the rightmost cell unused. */
 static char Msgbuf[JEC_MSG_BYTES];
-static int Newpos = 0;
-/* Keep the Phase 5g fragment buffer above for ASCII behaviour and the
- * presence/absence of a logical message (and thus recorded More keys).
- * This second buffer retains the full display text. */
-static char Fullbuf[JEC_MSG_BYTES];
-static size_t Fullpos;
+static size_t Newpos;
+static char Displayed[JEC_MSG_BYTES]; /* actual final page, not Ctrl-P history */
 static char live_key(int text);
 
 static void
-clear_message_buffers(void)
+clear_message_buffer(void)
 {
     Newpos = 0;
-    Fullpos = 0;
-    Msgbuf[0] = Fullbuf[0] = '\0';
+    Msgbuf[0] = '\0';
 }
 
-static int
-nonascii(const char *text)
+/* Editors and the restore banner draw directly on the message line.
+ * They have already been acknowledged by the player and are not pages
+ * that can be reconstructed from the message history. */
+void
+jec_message_invalidate_page(void)
 {
-    const unsigned char *p = (const unsigned char *)text;
-    while (*p && *p < 128) ++p;
-    return *p != 0;
+    Displayed[0] = '\0';
 }
 
 /* Additional intra-message pages are presentation only. Neither consume
@@ -60,56 +56,115 @@ page_space(void)
     }
 }
 
-/* Windows: the cursor belongs to the top-row message, not to the last
- * cell drawn by the renderer. Use display columns, never UTF-8 bytes;
- * a full-width last cell must not wrap the prompt cursor to row 1. */
-#ifdef _WIN32
+static int
+message_cells(void)
+{
+    return COLS - 1;
+}
+
+static const char *
+message_marker(void)
+{
+    return JSTR("--続く--", "--More--");
+}
+
+static int
+more_cells(void)
+{
+    return message_cells() - jrogue_text_width(message_marker());
+}
+
 static void
 message_cursor(int cells)
 {
     move(0, cells < COLS ? cells : COLS - 1);
 }
-#endif
+
+/* Clear before drawing so clrtoeol() cannot erase the dungeon row if
+ * a terminal reports a different cursor position after a wide glyph. */
+static int
+draw_message_part(const char *text, size_t n, int remember)
+{
+    char part[JEC_MSG_BYTES];
+    int cells;
+    memcpy(part, text, n);
+    part[n] = '\0';
+    cells = jrogue_text_width(part);
+    move(0, 0);
+    clrtoeol();
+    addstr(part);
+    message_cursor(cells);
+    if (remember)
+        strcpy(Displayed, part);
+    return cells;
+}
 
 static void
 more_marker(int column)
 {
-    const char *marker = JSTR("--続く--", "--More--");
+    const char *marker = message_marker();
     mvaddstr(0, column, marker);
-#ifdef _WIN32
     message_cursor(column + jrogue_text_width(marker));
-#endif
 }
 
-/* Each page leaves space for the existing More marker, including the
- * final page. Never split a multibyte character or an extended grapheme. */
-static int
-show_message_pages(char *text, int paginate)
+/* A logical message boundary has exactly one recorded acknowledgment.
+ * If its final page was nearly full, reflow that page only now. The
+ * tail is acknowledged with a display-only Space after the recorded
+ * acknowledgment; ESC can still cancel at the ordinary boundary.
+ * Never use Huh, which may refer to a different logical message. */
+int
+jec_message_more(int allow_escape)
 {
-    char *page = text;
-    int width = COLS - 8;
+    int column = Mpos, ch;
+    size_t split = 0;
+    if (Mpos > more_cells()) {
+        if (Displayed[0] && jrogue_text_width(Displayed) == Mpos) {
+            split = jrogue_text_prefix_cells(Displayed, more_cells());
+            column = draw_message_part(Displayed, split, FALSE);
+        } else {
+            /* A direct editor or restore banner has no pending
+             * unacknowledged message text. Do not overwrite its tail
+             * or draw a stale message from history. */
+            move(0, 0);
+            clrtoeol();
+            column = 0;
+        }
+    }
+    more_marker(column);
+    refresh();
+    if (!allow_escape)
+        wait_for(' ');
+    else {
+        while ((ch = readchar()) != ' ')
+            if (ch == ESCAPE)
+                return ESCAPE;
+    }
+    if (split) {
+        const char *tail = Displayed + split;
+        column = draw_message_part(tail, strlen(tail), FALSE);
+        more_marker(column);
+        refresh();
+        page_space();
+    }
+    return ~ESCAPE;
+}
+
+/* Only an intermediate page reserves the marker's columns. Final
+ * pages use all 79 safe columns. Split at whole grapheme boundaries. */
+static int
+show_message_pages(const char *page)
+{
     int cells;
     for (;;) {
         size_t len = strlen(page);
-        size_t n = paginate ? jrogue_text_prefix_cells(page, width) : len;
-        char saved;
-        /* Leave the last terminal cell unused on intermediate pages so
-         * the marker cannot move the cursor onto the dungeon row. */
-        if (n < len && width > 1)
-            n = jrogue_text_prefix_cells(page, width - 1);
-        if (!n && len) n = jrogue_text_next(page, 0);
-        saved = page[n];
-        page[n] = '\0';
-        mvaddstr(0, 0, page);
-        clrtoeol();
-        cells = Jec_utf8 ? jrogue_text_width(page) : (int)n;
-#ifdef _WIN32
-        message_cursor(cells);
-#endif
-        page[n] = saved;
-        if (!saved) return cells;
-        /* No map update, random numbers, or recorded key at this wait. */
-        more_marker(cells > width ? width : cells);
+        size_t n = jrogue_text_prefix_cells(page, message_cells());
+        if (n < len)
+            n = jrogue_text_prefix_cells(page, more_cells());
+        if (!n && len)
+            n = jrogue_text_next(page, 0);
+        cells = draw_message_part(page, n, n == len);
+        if (n == len) return cells;
+        more_marker(cells);
         refresh();
         page_space();
         page += n;
@@ -121,29 +176,20 @@ msg(char *fmt, ...)
 {
     va_list ap;
 
-    /*
-     * if the string is "", just clear the line
-     */
     if (*fmt == '\0')
     {
-	move(0, 0);
-	clrtoeol();
-	Mpos = 0;
-	return ~ESCAPE;
+        move(0, 0);
+        clrtoeol();
+        Mpos = 0;
+        jec_message_invalidate_page();
+        return ~ESCAPE;
     }
-    /*
-     * otherwise add to the message and flush it out
-     */
     va_start(ap, fmt);
     doadd(fmt, ap);
     va_end(ap);
     return endmsg();
 }
 
-/*
- * addmsg:
- *	Add things to the current message
- */
 /* VARARGS1 */
 addmsg(char *fmt, ...)
 {
@@ -154,130 +200,74 @@ addmsg(char *fmt, ...)
     va_end(ap);
 }
 
-/*
- * finish_message:
- *	Display a new msg (giving him a chance to see the previous one
- *	if it is up there with the --More--)
- */
-static int
-finish_message(int full)
+/* Display a complete logical message, preserving one ordinary More
+ * wait between separate messages and none for extra presentation pages. */
+endmsg()
 {
-    char ch;
-    register char *sp;
-    char *text;
-    int paginate;
-
-    if (Jec_utf8) {
+    char *sp;
+    if (Jec_utf8)
         jec_clean_message(Msgbuf);
-        jec_clean_message(Fullbuf);
-    } else
-        for (sp = full ? Fullbuf : Msgbuf; *sp != '\0'; sp++)
-            if (*sp < ' ' || *sp > '~')
+    else
+        for (sp = Msgbuf; *sp != '\0'; ++sp)
+            if ((unsigned char)*sp < ' ' || (unsigned char)*sp > '~')
                 *sp = '?';
 
-    /* Keep the original ASCII fragment rule unless a caller explicitly
-     * requests full text, or Unicode is used. Huh holds the displayed
-     * logical message for Ctrl-P. */
-    paginate = full || (Jec_utf8 && Msgbuf[0] && nonascii(Fullbuf));
-    text = paginate ? Fullbuf : Msgbuf;
+    /* Preserve the original history and capitalization order. */
     if (Save_msg)
-        strcpy(Huh, text);
+        strcpy(Huh, Msgbuf);
     if (Mpos)
     {
         look(FALSE);
-        more_marker(Mpos > COLS - 8 ? COLS - 8 : Mpos);
-        refresh();
-        if (!Msg_esc)
-            wait_for(' ');
-        else
+        if (jec_message_more(Msg_esc) == ESCAPE)
         {
-            while ((ch = readchar()) != ' ')
-                if (ch == ESCAPE)
-                {
-                    clear_message_buffers();
-                    Mpos = 0;
-                    Msg_esc = FALSE;
-                    return ESCAPE;
-                }
+            clear_message_buffer();
+            jec_message_invalidate_page();
+            Mpos = 0;
+            Msg_esc = FALSE;
+            return ESCAPE;
         }
     }
-    /* Only ASCII letters may be capitalized bytewise. On Darwin, ctype
-     * can classify UTF-8 lead bytes as Latin-1 letters, corrupting text. */
-    if (text[0] >= 'a' && text[0] <= 'z' && !Lower_msg && text[1] != ')')
-        text[0] = text[0] - 'a' + 'A';
-    Mpos = show_message_pages(text, paginate);
-    clear_message_buffers();
+    /* Only ASCII letters may be capitalized bytewise. */
+    if (Msgbuf[0] >= 'a' && Msgbuf[0] <= 'z' && !Lower_msg && Msgbuf[1] != ')')
+        Msgbuf[0] = Msgbuf[0] - 'a' + 'A';
+    Mpos = show_message_pages(Msgbuf);
+    clear_message_buffer();
     refresh();
     return ~ESCAPE;
 }
 
-endmsg()
-{
-    return finish_message(FALSE);
-}
-
-/* A drop is a single complete message in either language. Long ASCII
- * labels must not discard its body under the original fragment limit.
- * Use the same display-only paging as UTF-8; do not add recorded waits. */
-int
-jec_fullmsg(const char *fmt, ...)
-{
-    va_list ap;
-
-    va_start(ap, fmt);
-    vsnprintf(Fullbuf, sizeof Fullbuf, fmt, ap);
-    va_end(ap);
-    return finish_message(TRUE);
-}
-
-/*
- * doadd:
- *	Perform an add onto the message buffer
- */
+/* Append before paging; never discard an entire English fragment
+ * merely because the message will exceed a screen row. Keep the
+ * existing bounded history size, ending at a whole grapheme. */
 doadd(fmt, args)
 char *fmt;
 va_list args;
 {
-    static char buf[JEC_MSG_BYTES];
+    char buf[JEC_MSG_BYTES];
+    char *full = buf;
+    va_list copy;
+    int used;
+    size_t n;
 
-    /*
-     * Do the printf into buf
-     */
-    if (Jec_utf8) {
-        size_t n;
-        int used = vsnprintf(buf, sizeof buf, fmt, args);
-        if (used < 0) return;
-        /* Accumulate separately before the original fragment rule.
-         * Sanitize this copy when the logical message is finished. */
-        n = jrogue_text_prefix(buf, sizeof Fullbuf - 1 - Fullpos);
-        memcpy(Fullbuf + Fullpos, buf, n);
-        Fullpos += n;
-        Fullbuf[Fullpos] = '\0';
-        /* A purely ASCII message must keep the original fragment rule:
-         * whether it was shown determines subsequent More input. */
-        if (Newpos + (size_t)used >= MAXMSG) {
-            const unsigned char *q = (const unsigned char *)Msgbuf;
-            while (*q && *q < 128) ++q;
-            if (!*q) {
-                q = (const unsigned char *)buf;
-                while (*q && *q < 128) ++q;
-                if (!*q) return;
-            }
+    va_copy(copy, args);
+    used = vsnprintf(buf, sizeof buf, fmt, copy);
+    va_end(copy);
+    if (used < 0) return;
+    if ((size_t)used >= sizeof buf) {
+        /* Format the complete fragment to find the true last grapheme
+         * fitting the message buffer, even across a byte boundary. */
+        full = malloc((size_t)used + 1);
+        if (!full) return;
+        if (vsnprintf(full, (size_t)used + 1, fmt, args) != used) {
+            free(full);
+            return;
         }
-        jec_clean_message(buf);
-        n = jrogue_text_prefix(buf, sizeof Msgbuf - 1 - Newpos);
-        memcpy(Msgbuf + Newpos, buf, n);
-        Msgbuf[Newpos + n] = '\0';
-        Newpos = jrogue_text_prefix_cells(Msgbuf, NUMCOLS - 8);
-        Msgbuf[Newpos] = '\0';
-        return;
     }
-    vsnprintf(buf, MAXSTR, fmt, args);
-    if (strlen(buf) + Newpos < MAXMSG)
-    {
-	strcat(Msgbuf, buf);
-	Newpos = strlen(Msgbuf);
-    }
+    n = jrogue_text_prefix(full, sizeof Msgbuf - 1 - Newpos);
+    memcpy(Msgbuf + Newpos, full, n);
+    Newpos += n;
+    Msgbuf[Newpos] = '\0';
+    if (full != buf) free(full);
 }
 
 /*
@@ -491,7 +481,7 @@ status()
     if (Jec_ja)
     {
         static const char *const hunger[] = { "", "空腹", "飢餓", "瀕死" };
-        int width = Stat_msg ? NUMCOLS - 8 : NUMCOLS - 1;
+        int width = NUMCOLS - 1;
         snprintf(buf, sizeof buf,
             "階: %d  金塊: %-5d  体力: %*d(%*d)  強さ: %2d(%d)  守備: %-2d  経験: %d/%ld  %s",
             Level, Purse, hpwidth, Pstats.s_hpt, hpwidth, Max_hp,
