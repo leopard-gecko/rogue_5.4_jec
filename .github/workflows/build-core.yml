@@ -53,16 +53,16 @@ jobs:
           /usr/bin/python3 tests/editor_pty.py ./rogue
           /usr/bin/python3 tests/file_safety_pty.py ./rogue
           /usr/bin/python3 tests/cursor_game_pty.py ./rogue
-          cc -std=gnu89 -Isrc src/jec_color.c tests/score_palette.c -lncursesw -o /tmp/rogue-score-palette
+          cc -std=gnu89 -Isrc -Ijec -Iwindows jec/jec_color.c tests/score_palette.c -lncursesw -o /tmp/rogue-score-palette
           /usr/bin/python3 tests/score_palette_pty.py /tmp/rogue-score-palette
           /usr/bin/python3 tests/score_screen_pty.py ./rogue
-          cc -std=gnu89 -D_WIN32 -Itests/win_console_mock -Isrc src/jec_win_console.c tests/win_console_mock/test.c -o /tmp/rogue-console-test
+          cc -std=gnu89 -D_WIN32 -Itests/win_console_mock -Isrc -Ijec -Iwindows windows/jec_win_console.c tests/win_console_mock/test.c -o /tmp/rogue-console-test
           /tmp/rogue-console-test
-          cc -std=gnu89 -Wall -Wextra -Werror -D_WIN32 -Itests/win_replay_mock -Isrc src/jec_win_replay.c tests/win_replay_mock/test.c -o /tmp/rogue-replay-test
+          cc -std=gnu89 -Wall -Wextra -Werror -D_WIN32 -Itests/win_replay_mock -Isrc -Ijec -Iwindows windows/jec_win_replay.c tests/win_replay_mock/test.c -o /tmp/rogue-replay-test
           /tmp/rogue-replay-test
-          cc -std=gnu89 -Wall -Wextra -Werror -D_WIN32 -Itests/win_launch_mock -Isrc src/jec_win_launch.c tests/win_launch_mock/test.c -o /tmp/rogue-launch-test
+          cc -std=gnu89 -Wall -Wextra -Werror -D_WIN32 -Itests/win_launch_mock -Isrc -Ijec -Iwindows windows/jec_win_launch.c tests/win_launch_mock/test.c -o /tmp/rogue-launch-test
           /tmp/rogue-launch-test
-          cc -std=gnu89 -Wall -Wextra -Werror -D_WIN32 -Itests/win_unicode_mock -Isrc tests/win_unicode_mock/test.c src/jec_win_input.c src/jec_win_text.c src/unicode_text.c -o /tmp/rogue-win-unicode-test
+          cc -std=gnu89 -Wall -Wextra -Werror -D_WIN32 -Itests/win_unicode_mock -Isrc -Ijec -Iwindows tests/win_unicode_mock/test.c windows/jec_win_input.c windows/jec_win_text.c jec/unicode_text.c -o /tmp/rogue-win-unicode-test
           /tmp/rogue-win-unicode-test
 
       - name: Test shared saves and edition defaults
@@ -153,7 +153,7 @@ jobs:
         run: |
           set -euo pipefail
           # Link to an ASCII path first; test replay from the Unicode path.
-          gcc -I/ucrt64/include/pdcurses -DPDC_WIDE=1 src/jec_win_replay.c tests/win_replay_native.c -lshell32 -o replay_probe.exe
+          gcc -I/ucrt64/include/pdcurses -DPDC_WIDE=1 windows/jec_win_replay.c tests/win_replay_native.c -lshell32 -o replay_probe.exe
           mkdir -p '再プレイ Rogue 5.4'
           mv replay_probe.exe '再プレイ Rogue 5.4/'
           './再プレイ Rogue 5.4/replay_probe.exe'
@@ -161,13 +161,13 @@ jobs:
       - name: Verify native Unicode file adapter
         run: |
           set -euo pipefail
-          gcc -std=gnu89 -DPDC_WIDE=1 -DPDC_FORCE_UTF8=1 -I/ucrt64/include/pdcurses -Isrc tests/win_files_native.c src/jec_windows.c src/jec_win_modes.c -lshell32 -ladvapi32 -o win_files_native.exe
+          gcc -std=gnu89 -DPDC_WIDE=1 -DPDC_FORCE_UTF8=1 -I/ucrt64/include/pdcurses -Isrc -Ijec -Iwindows tests/win_files_native.c windows/jec_windows.c windows/jec_win_modes.c -lshell32 -ladvapi32 -o win_files_native.exe
           ./win_files_native.exe
 
       - name: Verify native score and reverse attributes
         # Use a real 80x24 pseudoconsole, not the Actions output pipe.
         run: |
-          gcc -std=gnu89 -DPDC_WIDE=1 -DPDC_FORCE_UTF8=1 -I/ucrt64/include/pdcurses -Isrc src/jec_color.c src/jec_win_text.c src/unicode_text.c tests/score_palette.c -L/ucrt64/lib -lpdcurses_vt -lwinmm -luser32 -lgdi32 -lcomdlg32 -lshell32 -ladvapi32 -o score_palette_probe.exe
+          gcc -std=gnu89 -DPDC_WIDE=1 -DPDC_FORCE_UTF8=1 -I/ucrt64/include/pdcurses -Isrc -Ijec -Iwindows jec/jec_color.c windows/jec_win_text.c jec/unicode_text.c tests/score_palette.c -L/ucrt64/lib -lpdcurses_vt -lwinmm -luser32 -lgdi32 -lcomdlg32 -lshell32 -ladvapi32 -o score_palette_probe.exe
           gcc -std=gnu89 -municode tests/win_conpty_probe.c -o conpty_probe.exe
           ./conpty_probe.exe score_palette_probe.exe
 

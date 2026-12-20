@@ -1,8 +1,8 @@
 # Windows console adapter mock test
 On a Unix C compiler, from the source root:
 ```sh
-cc -std=gnu89 -D_WIN32 -Itests/win_console_mock -Isrc \
-    src/jec_win_console.c tests/win_console_mock/test.c -o /tmp/rogue-console-test
+cc -std=gnu89 -D_WIN32 -Itests/win_console_mock -Isrc -Ijec -Iwindows \
+    windows/jec_win_console.c tests/win_console_mock/test.c -o /tmp/rogue-console-test
 /tmp/rogue-console-test
 ```
 Tests the Win32/curses call ordering, curses-owned coordinates after message,

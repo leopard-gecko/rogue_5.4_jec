@@ -3,6 +3,7 @@ Usage: python3 tests/dist_smoke.py [source-root] [windows-program]
 No third-party packages are required.
 """
 import pathlib
+import posixpath
 import re
 from html.parser import HTMLParser
 import html
@@ -31,35 +32,37 @@ for n in zip_files:
     assert n.startswith(prefix)
     assert not any(part in (".obj", ".winobj", "config.mk", "__pycache__") or part.startswith(".dist.") for part in n.split("/")), n
     assert not n.endswith((".save", ".scr", ".rec", ".exe", ".o", ".zip", ".tar.gz", ".pyc")), n
-assert {prefix+n for n in ("LICENSE.TXT", "Makefile", "Makefile.win",
-                           "windows/README_ja.txt", "windows/README_en.txt",
-                           "windows/rogue.ico", "windows/rogue.rc", "tests/win_resources.py",
-                           "tests/editor_pty.py", "tests/win_modes_mock/test.c",
-                           "tests/cursor_game_pty.py", "tests/win_console_mock/test.c",
-                           "src/jec_win_modes.c", "scripts/dist.sh",
-                           "scripts/generate-homebrew-formulas.py", "tests/homebrew_formulas.py", "tests/homebrew_pty.py", "tests/wizard_replay_pty.py",
-                           "homebrew/templates/rogue.rb.in", "homebrew/templates/rogue-wizard.rb.in")} <= zip_files.keys()
-for name in ("build.yml", "build-core.yml", "prepare-release.yml", "release-core.yml"):
-    path = ".github/workflows/"+name
-    assert zip_files[prefix+path] == (root/path).read_bytes(), path
-docs = ("README.md", "README_mac_linux_ja.md", "README_mac_linux_en.md",
-        "README_windows_ja.md", "README_windows_en.md",
-        "windows/README_ja.txt", "windows/README_en.txt",
-        "docs/BUILD_windows_ja.md", "docs/BUILD_windows_en.md",
-        "rogue_ja.html", "rogue_en.html", "rogue_ja.txt", "rogue_en.txt",
-        "LICENSE.TXT")
-for name in docs:
-    assert prefix+name in zip_files, name
-    assert zip_files[prefix+name] == (root/name).read_bytes(), name
-for name in docs:
+# The public source archive must contain build inputs and user documentation
+# only. Keep CI, tests, historical source documents and release tooling in the repo.
+manifest = (
+    "LICENSE.TXT", "README.md", "README_mac_linux_ja.md", "README_mac_linux_en.md",
+    "Makefile", "Makefile.win", "configure", "settings.sh",
+    "rogue_ja.html", "rogue_en.html", "rogue_ja.txt", "rogue_en.txt",
+    "windows/README_ja.txt", "windows/README_en.txt", "windows/rogue.ico",
+    "windows/rogue.rc", "docs/BUILD_windows_ja.md", "docs/BUILD_windows_en.md",
+    "scripts/dist.sh", "homebrew/templates/rogue.rb.in",
+    "homebrew/templates/rogue-wizard.rb.in",
+)
+sources = {p.relative_to(root).as_posix() for directory in ("src", "jec", "windows")
+           for p in (root / directory).iterdir() if p.suffix in (".c", ".h")}
+expected = {prefix+n for n in set(manifest) | sources}
+assert set(zip_files) == expected, (sorted(set(zip_files)-expected), sorted(expected-set(zip_files)))
+assert all(zip_files[prefix+n] == (root/n).read_bytes()
+           for n in set(manifest) | sources)
+assert all(not n.startswith((prefix+"tests/", prefix+".github/", prefix+"upstream/"))
+           for n in zip_files)
+assert not any(n.startswith(prefix+"src/jec_") or n.startswith(prefix+"src/unicode_text.")
+               for n in zip_files)
+assert prefix+"jec/jec_color.c" in zip_files
+assert prefix+"windows/jec_win_modes.c" in zip_files
+# The archive must be self-contained, not merely have valid links in the repo.
+for name in manifest:
     if not name.endswith(".md"):
         continue
     for target in re.findall(r"\]\(([^)]+)\)", zip_files[prefix+name].decode("utf-8")):
         if "://" not in target and not target.startswith("#"):
-            assert (root/name).parent.joinpath(target).is_file(), (name, target)
-assert prefix+"LICENSE" not in zip_files
-assert prefix+"THIRD_PARTY_NOTICES.txt" not in zip_files
-assert prefix+"scripts/generate_guides.py" not in zip_files
+            path = posixpath.normpath(posixpath.join(posixpath.dirname(prefix+name), target))
+            assert path in zip_files, (name, target)
 license_text = zip_files[prefix+"LICENSE.TXT"].decode("utf-8")
 for notice in ("Michael Toy, Ken Arnold, Glenn Wichman",
                "Nicholas J. Kisseberth", "David Burren",

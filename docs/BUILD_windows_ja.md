@@ -34,7 +34,3 @@ make dist.win
 いずれも作業中の実行ファイル、config.mk、セーブ・スコアを変更せず、一時ディレクトリで処理します。配布用Windows版の既定の保存先はカレントディレクトリです。PROGRAMを指定すると配布EXEとZIP、既定ファイル名、および配布README・案内書の表記が変わります。
 
 UCRT64以外からのクロスビルドは `make -f Makefile.win` でCCとMINGW_PREFIXを指定してください。ZIP生成にはzipまたはbsdtarが必要です。
-
-## 検証
-
-Windows x64のクロスビルドと模擬試験を実施済みです。実機での端末・IME・保存などの総合確認は [実機検証手順](../tests/WINDOWS_TEST_ja.md) にまとめています。

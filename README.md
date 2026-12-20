@@ -9,7 +9,8 @@ Rogue 5.4 is the standard edition of the JEC series. This port of the classic du
 | | 日本語 | English |
 |---|---|---|
 | macOS / Linux | [README](README_mac_linux_ja.md) | [README](README_mac_linux_en.md) |
-| Windows | [README](README_windows_ja.md) | [README](README_windows_en.md) |
+| Windows | [README](windows/README_ja.txt) | [README](windows/README_en.txt) |
+| Windows ビルド / Build | [ビルド手順](docs/BUILD_windows_ja.md) | [Build instructions](docs/BUILD_windows_en.md) |
 
 ## 案内書 / Player's guide
 
@@ -18,6 +19,6 @@ Rogue 5.4 is the standard edition of the JEC series. This port of the classic du
 
 ## 原典・ライセンス / Source and license
 
-Based on [RogueForge's Rogue 5.4](https://github.com/rogueforge/rogue5.4/tree/5609d62596645d8d23a7124cb2fcc6ae28d87b76). The original README is [preserved here](README.upstream.md).
+Based on [RogueForge's Rogue 5.4](https://github.com/rogueforge/rogue5.4/tree/5609d62596645d8d23a7124cb2fcc6ae28d87b76).
 
 - [License](LICENSE.TXT)

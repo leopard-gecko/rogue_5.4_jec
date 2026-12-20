@@ -1,8 +1,8 @@
 # Windows Unicode adapter mock test
 Run from the source root on a Unix host:
 ```sh
-cc -std=gnu89 -Wall -Wextra -Werror -D_WIN32 -Itests/win_unicode_mock -Isrc \
-  tests/win_unicode_mock/test.c src/jec_win_input.c src/jec_win_text.c src/unicode_text.c \
+cc -std=gnu89 -Wall -Wextra -Werror -D_WIN32 -Itests/win_unicode_mock -Isrc -Ijec -Iwindows \
+  tests/win_unicode_mock/test.c windows/jec_win_input.c windows/jec_win_text.c jec/unicode_text.c \
   -o /tmp/rogue-win-unicode-test
 /tmp/rogue-win-unicode-test
 ```

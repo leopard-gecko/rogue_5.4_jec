@@ -33,9 +33,10 @@ endif
 ifeq ($(ORIGINAL),1)
 WINFLAGS += -DJEC_ORIGINAL_DEFAULTS
 endif
-SOURCES := $(wildcard src/*.c)
-HEADERS := $(wildcard src/*.h)
-OBJECTS := $(patsubst src/%.c,.winobj/%.o,$(SOURCES))
+SOURCES := $(wildcard src/*.c jec/*.c windows/*.c)
+HEADERS := $(wildcard src/*.h jec/*.h windows/*.h)
+OBJECTS := $(patsubst %.c,.winobj/%.o,$(SOURCES))
+INCLUDES = -Isrc -Ijec -Iwindows
 RESOURCE := .winobj/rogue-res.o
 LDLIBS ?= -L"$(MINGW_PREFIX)/lib" -lpdcurses_vt -lwinmm -luser32 -lgdi32 -lcomdlg32 -lshell32 -ladvapi32
 quote = '$(subst ','"'"',$(1))'
@@ -49,8 +50,9 @@ all: $(PROGRAM).exe
 	@printf '%s\n' $(call quote,$(CC) $(CPPFLAGS) $(CFLAGS) $(WINFLAGS) $(LDFLAGS) $(LDLIBS) $(WINDRES)) > $@.tmp
 	@cmp -s $@.tmp $@ || mv $@.tmp $@
 	@rm -f $@.tmp
-.winobj/%.o: src/%.c $(HEADERS) .winobj/settings.h .winobj/build.flags Makefile.win
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WINFLAGS) -include .winobj/settings.h -c $< -o $@
+.winobj/%.o: %.c $(HEADERS) .winobj/settings.h .winobj/build.flags Makefile.win
+	@mkdir -p "$(@D)"
+	$(CC) $(CPPFLAGS) $(INCLUDES) $(CFLAGS) $(WINFLAGS) -include .winobj/settings.h -c $< -o $@
 .winobj/resource.h: .winobj/settings.h FORCE
 	@printf '#define ROGUE_EXE "%s.exe\\0"\n#define ROGUE_INTERNAL "%s\\0"\n#define ROGUE_WIZARD %s\n#define ROGUE_ORIGINAL %s\n' $(call quote,$(PROGRAM)) $(call quote,$(PROGRAM)) $(if $(filter 1,$(MASTER)),1,0) $(if $(filter 1,$(ORIGINAL)),1,0) > $@.tmp
 	@cmp -s $@.tmp $@ || mv $@.tmp $@

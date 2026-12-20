@@ -10,9 +10,10 @@ PREFIX ?= /usr/local
 OS ?= $(shell uname -s)
 CFLAGS ?= -O2
 CRLIB ?= $(if $(LIBS),$(LIBS),$(if $(filter Darwin,$(OS)),-lcurses,-lncursesw -lcrypt))
-SOURCES := $(wildcard src/*.c)
-HEADERS := $(wildcard src/*.h)
-OBJECTS := $(patsubst src/%.c,.obj/%.o,$(SOURCES))
+SOURCES := $(wildcard src/*.c jec/*.c windows/*.c)
+HEADERS := $(wildcard src/*.h jec/*.h windows/*.h)
+OBJECTS := $(patsubst %.c,.obj/%.o,$(SOURCES))
+INCLUDES = -Isrc -Ijec -Iwindows
 FLAGS = -std=gnu89 -w -fsigned-char -fwrapv -fno-strict-aliasing -D_FILE_OFFSET_BITS=64 -DLOADAV -DUCOUNT -DALLSCORES -Wno-error=return-type
 ifneq ($(shell $(CC) -Werror -Wno-error=incompatible-function-pointer-types -E -x c /dev/null >/dev/null 2>&1 && echo yes),)
 FLAGS += -Wno-error=incompatible-function-pointer-types
@@ -23,8 +24,9 @@ all: $(PROGRAM)
 .obj/settings.h: FORCE
 	@mkdir -p .obj
 	@./settings.sh $(call quote,$(PROGRAM)) $(call quote,$(FILEDIR)) > $@.tmp && { cmp -s $@.tmp $@ || mv $@.tmp $@; rm -f $@.tmp; }
-.obj/%.o: src/%.c $(HEADERS) .obj/settings.h Makefile
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(FLAGS) -include .obj/settings.h -c $< -o $@
+.obj/%.o: %.c $(HEADERS) .obj/settings.h Makefile
+	@mkdir -p "$(@D)"
+	$(CC) $(CPPFLAGS) $(INCLUDES) $(CFLAGS) $(FLAGS) -include .obj/settings.h -c $< -o $@
 $(PROGRAM): $(OBJECTS)
 	@test ! -L "$@"
 	$(CC) $(CFLAGS) $(LDFLAGS) -o .obj/binary $(OBJECTS) $(CRLIB)

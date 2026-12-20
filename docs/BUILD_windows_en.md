@@ -31,7 +31,3 @@ make dist.win
 The first target creates a source tar.gz and ZIP. The second creates a single ZIP with the standard and original-settings executables, Japanese and English READMEs and guides, and license notices. Packaging uses an isolated staging directory instead of modifying local build files, config.mk or saved games and scores. The Windows distribution uses the working directory for data files. PROGRAM controls the executable, ZIP, data filenames, and the data names in the staged READMEs and guides.
 
 To cross-compile outside UCRT64, use `make -f Makefile.win` with CC and MINGW_PREFIX. Packaging requires zip or bsdtar.
-
-## Testing
-
-Windows x64 cross-builds and mock tests have been completed. See [the native test checklist (Japanese)](../tests/WINDOWS_TEST_ja.md) for remaining real-terminal, IME and file-operation testing.

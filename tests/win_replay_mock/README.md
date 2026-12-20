@@ -5,7 +5,7 @@ mock Windows API functions (no Windows runtime needed):
 
 ```sh
 cc -std=gnu89 -D_WIN32 -Wall -Wextra -Werror \
-  -Itests/win_replay_mock -Isrc src/jec_win_replay.c \
+  -Itests/win_replay_mock -Isrc -Ijec -Iwindows windows/jec_win_replay.c \
   tests/win_replay_mock/test.c -o /tmp/rogue-replay-test
 /tmp/rogue-replay-test
 ```
@@ -19,7 +19,7 @@ Native probe, from MSYS2 UCRT64 on Windows, with PDCursesMod headers installed:
 ```sh
 mkdir -p '再プレイ Rogue 5.4'
 gcc -I/ucrt64/include/pdcurses -DPDC_WIDE=1 \
-  src/jec_win_replay.c tests/win_replay_native.c -lshell32 \
+  windows/jec_win_replay.c tests/win_replay_native.c -lshell32 \
   -o '再プレイ Rogue 5.4/replay_probe.exe'
 './再プレイ Rogue 5.4/replay_probe.exe'
 ```

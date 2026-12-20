@@ -3,8 +3,8 @@
 Run on a Unix C compiler from the source root:
 
 ```sh
-cc -std=gnu89 -D_WIN32 -Itests/win_modes_mock -Isrc \
-  src/jec_win_modes.c tests/win_modes_mock/test.c -o /tmp/rogue-modes-test
+cc -std=gnu89 -D_WIN32 -Itests/win_modes_mock -Isrc -Ijec -Iwindows \
+  windows/jec_win_modes.c tests/win_modes_mock/test.c -o /tmp/rogue-modes-test
 /tmp/rogue-modes-test direct
 /tmp/rogue-modes-test late
 /tmp/rogue-modes-test after-curses

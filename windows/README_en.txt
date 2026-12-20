@@ -114,8 +114,8 @@ You can change the default save filename with file= in ROGUEOPTS.
 Press r on the final score screen to start a new game.
 
 To export a game record at the end of a game, set ROGUE_RECORD to
-a new filename. Existing files and reserved save/score paths are
-never overwritten.
+a filename. Valid game records created by the same edition can be
+updated. Save/score paths and other existing files are not overwritten.
 
 SETTING ENVIRONMENT VARIABLES IN WINDOWS
 

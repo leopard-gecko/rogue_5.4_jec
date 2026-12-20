@@ -10,24 +10,19 @@ trap 'exit 1' HUP INT TERM
 copy_source()
 {
     out=$1
-    mkdir -p "$out/src" "$out/scripts" "$out/tests" "$out/windows" "$out/docs" "$out/.github/workflows" "$out/homebrew/templates"
-    cp LICENSE.TXT README.md README.upstream.md \
-        README_mac_linux_ja.md README_mac_linux_en.md README_windows_ja.md README_windows_en.md \
+    mkdir -p "$out/src" "$out/jec" "$out/scripts" "$out/windows" "$out/docs" "$out/homebrew/templates"
+    cp LICENSE.TXT README.md README_mac_linux_ja.md README_mac_linux_en.md \
         rogue_ja.txt rogue_en.txt rogue_ja.html rogue_en.html \
-        Makefile Makefile.win configure settings.sh .gitignore "$out/"
-    cp .github/workflows/*.yml "$out/.github/workflows/"
+        Makefile Makefile.win configure settings.sh "$out/"
     cp docs/BUILD_windows_ja.md docs/BUILD_windows_en.md "$out/docs/"
-    cp src/*.c src/*.h src/Makefile src/Makefile.linux src/cover.awk \
-        src/rogue.6 src/rogue.me "$out/src/"
-    cp scripts/dist.sh scripts/generate-homebrew-formulas.py "$out/scripts/"
+    cp src/*.c src/*.h "$out/src/"
+    cp jec/*.c jec/*.h "$out/jec/"
+    cp windows/*.c windows/*.h windows/README_ja.txt windows/README_en.txt \
+        windows/rogue.rc windows/rogue.ico "$out/windows/"
+    cp scripts/dist.sh "$out/scripts/"
+    # CI generates Formulas from these templates inside the exact release tarball.
     cp homebrew/templates/*.rb.in "$out/homebrew/templates/"
     chmod 755 "$out/configure" "$out/settings.sh" "$out/scripts/dist.sh"
-    cp windows/README_ja.txt windows/README_en.txt windows/rogue.rc windows/rogue.ico "$out/windows/"
-    cp tests/*.md tests/*.c tests/*.py "$out/tests/"
-    for d in win_console_mock win_replay_mock win_unicode_mock win_launch_mock win_modes_mock; do
-        mkdir -p "$out/tests/$d"
-        cp "tests/$d/"*.md "tests/$d/"*.h "tests/$d/"*.c "$out/tests/$d/"
-    done
 }
 
 zip_tree()

@@ -25,12 +25,14 @@ test_hash = crypt(password.encode(), b"mT").decode()
 
 with tempfile.TemporaryDirectory() as work:
     build = Path(work) / "build"
-    (build / "src").mkdir(parents=True)
+    build.mkdir(parents=True)
     for name in ("Makefile", "settings.sh"):
         shutil.copy2(ROOT / name, build)
-    for p in (ROOT / "src").iterdir():
-        if p.suffix in (".c", ".h"):
-            shutil.copy2(p, build / "src")
+    for directory in ("src", "jec", "windows"):
+        (build / directory).mkdir()
+        for p in (ROOT / directory).iterdir():
+            if p.suffix in (".c", ".h"):
+                shutil.copy2(p, build / directory)
     p = build / "src/rogue.h"
     text, n = re.subn(r'(#define\s+PASSWD\s+)"[^"]+"',
                       r'\g<1>"' + test_hash + '"', p.read_text())

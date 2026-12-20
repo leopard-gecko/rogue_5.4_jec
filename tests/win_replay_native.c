@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <wchar.h>
-#include "../src/jec_win_launch.h"
+#include "../windows/jec_win_launch.h"
 
 void jec_win_restore_modes(void) {}
 void jec_win_game_modes(void) {}

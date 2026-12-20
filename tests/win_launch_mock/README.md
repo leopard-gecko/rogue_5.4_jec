@@ -4,7 +4,7 @@ Run from the source root on Linux (UTF-8 locale):
 
 ```sh
 cc -std=gnu89 -D_WIN32 -Wall -Wextra -Werror \
- -Itests/win_launch_mock -Isrc src/jec_win_launch.c \
+ -Itests/win_launch_mock -Isrc -Ijec -Iwindows windows/jec_win_launch.c \
  tests/win_launch_mock/test.c -o /tmp/rogue-launch-test
 /tmp/rogue-launch-test
 ```
