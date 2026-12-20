@@ -99,8 +99,25 @@ new_level()
 	turn_see(FALSE);
     if (on(Player, ISHALU))
 	visuals();
-    if ((tp = find_obj(Hero.y, Hero.x)) != NULL)
-	move_msg(tp);
+    /*
+     * The hero may start on ordinary terrain as well as on an object.
+     * Only look up object tiles; a missing object there is still an error.
+     */
+    switch (chat(Hero.y, Hero.x))
+    {
+	case GOLD:
+	case POTION:
+	case SCROLL:
+	case FOOD:
+	case WEAPON:
+	case ARMOR:
+	case AMULET:
+	case RING:
+	case STICK:
+	    if ((tp = find_obj(Hero.y, Hero.x)) != NULL)
+		move_msg(tp);
+	    break;
+    }
 }
 
 /*
