@@ -68,7 +68,7 @@ win)
     # Inspect the actual generated header, including the save path which
     # optimizing compilers can encode as multiple immediate operands.
     ./settings.sh "$program" . > "$stage/expected-settings.h"
-    cmp -s "$stage/expected-settings.h" "$stage/build/.winobj/settings.h" || {
+    cmp -s "$stage/expected-settings.h" "$stage/build/.winobj/normal/settings.h" || {
         echo "Unexpected distribution data paths." >&2; exit 1;
     }
     dir='Rogue 5.4'
@@ -80,7 +80,7 @@ win)
     "${DIST_MAKE:-make}" -C "$stage/build" -f Makefile.win \
         CC="${DIST_CC:-gcc}" MINGW_PREFIX="${DIST_MINGW_PREFIX:-/ucrt64}" \
         PROGRAM="$original" DATA_PROGRAM="$program" FILEDIR=. MASTER=0 ORIGINAL=1 "$@" all
-    cmp -s "$stage/expected-settings.h" "$stage/build/.winobj/settings.h" || {
+    cmp -s "$stage/expected-settings.h" "$stage/build/.winobj/normal-original/settings.h" || {
         echo "Original edition has different distribution data paths." >&2; exit 1;
     }
     cp "$stage/build/$original.exe" "$stage/$dir/"

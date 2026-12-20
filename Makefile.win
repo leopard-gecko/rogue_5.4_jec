@@ -35,31 +35,40 @@ WINFLAGS += -DJEC_ORIGINAL_DEFAULTS
 endif
 SOURCES := $(wildcard src/*.c src/jec/*.c src/windows/*.c)
 HEADERS := $(wildcard src/*.h src/jec/*.h src/windows/*.h)
-OBJECTS := $(patsubst %.c,.winobj/%.o,$(SOURCES))
+override BUILD_DIR := .winobj/$(if $(filter 1,$(MASTER)),wizard,normal)$(if $(filter 1,$(ORIGINAL)),-original,)
+OBJECTS := $(patsubst %.c,$(BUILD_DIR)/%.o,$(SOURCES))
 INCLUDES = -Isrc -Isrc/jec -Isrc/windows
-RESOURCE := .winobj/rogue-res.o
+override RESOURCE := $(BUILD_DIR)/rogue-res.o
 LDLIBS ?= -L"$(MINGW_PREFIX)/lib" -lpdcurses_vt -lwinmm -luser32 -lgdi32 -lcomdlg32 -lshell32 -ladvapi32
 quote = '$(subst ','"'"',$(1))'
-.PHONY: all clean master wizard original FORCE dist.src dist.win
+# As on Unix, separate editions and invalidate settings before reading mtimes.
+.PHONY: all clean master wizard original dist.src dist.win $(PROGRAM).exe
 all: $(PROGRAM).exe
-.winobj/settings.h: FORCE
-	@mkdir -p .winobj
-	@./settings.sh $(call quote,$(PROGRAM)) $(call quote,$(RESOLVED_FILEDIR)) $(call quote,$(DATA_PROGRAM)) > $@.tmp && { cmp -s $@.tmp $@ || mv $@.tmp $@; rm -f $@.tmp; }
-.winobj/build.flags: FORCE
-	@mkdir -p .winobj
-	@printf '%s\n' $(call quote,$(CC) $(CPPFLAGS) $(CFLAGS) $(WINFLAGS) $(LDFLAGS) $(LDLIBS) $(WINDRES)) > $@.tmp
-	@cmp -s $@.tmp $@ || mv $@.tmp $@
-	@rm -f $@.tmp
-.winobj/%.o: %.c $(HEADERS) .winobj/settings.h .winobj/build.flags Makefile.win
+$(PROGRAM).exe:
+	@test ! -L "$@"
+	@mkdir -p "$(BUILD_DIR)"
+	@set -e; \
+	  ./settings.sh $(call quote,$(PROGRAM)) $(call quote,$(RESOLVED_FILEDIR)) $(call quote,$(DATA_PROGRAM)) > "$(BUILD_DIR)/settings.h.tmp"; \
+	  printf '%s\n' $(call quote,$(CC) $(CPPFLAGS) $(CFLAGS) $(WINFLAGS) $(LDFLAGS) $(LDLIBS) $(WINDRES)) > "$(BUILD_DIR)/build.flags.tmp"; \
+	  printf '#define ROGUE_EXE "%s.exe\\0"\n#define ROGUE_INTERNAL "%s\\0"\n#define ROGUE_WIZARD %s\n#define ROGUE_ORIGINAL %s\n' $(call quote,$(PROGRAM)) $(call quote,$(PROGRAM)) $(if $(filter 1,$(MASTER)),1,0) $(if $(filter 1,$(ORIGINAL)),1,0) > "$(BUILD_DIR)/resource.h.tmp"; \
+	  if ! cmp -s "$(BUILD_DIR)/settings.h.tmp" "$(BUILD_DIR)/settings.h" || \
+	     ! cmp -s "$(BUILD_DIR)/build.flags.tmp" "$(BUILD_DIR)/build.flags" || \
+	     ! cmp -s "$(BUILD_DIR)/resource.h.tmp" "$(BUILD_DIR)/resource.h"; then \
+	    rm -rf "$(BUILD_DIR)/src" "$(RESOURCE)" "$(BUILD_DIR)/binary.exe"; \
+	    mv "$(BUILD_DIR)/settings.h.tmp" "$(BUILD_DIR)/settings.h"; \
+	    mv "$(BUILD_DIR)/build.flags.tmp" "$(BUILD_DIR)/build.flags"; \
+	    mv "$(BUILD_DIR)/resource.h.tmp" "$(BUILD_DIR)/resource.h"; \
+	  else \
+	    rm -f "$(BUILD_DIR)/settings.h.tmp" "$(BUILD_DIR)/build.flags.tmp" "$(BUILD_DIR)/resource.h.tmp"; \
+	  fi
+	$(MAKE) -f Makefile.win "$(BUILD_DIR)/binary.exe"
+	@cmp -s "$(BUILD_DIR)/binary.exe" "$@" || cp "$(BUILD_DIR)/binary.exe" "$@"
+$(BUILD_DIR)/%.o: %.c $(HEADERS) $(BUILD_DIR)/settings.h $(BUILD_DIR)/build.flags Makefile.win
 	@mkdir -p "$(@D)"
-	$(CC) $(CPPFLAGS) $(INCLUDES) $(CFLAGS) $(WINFLAGS) -include .winobj/settings.h -c $< -o $@
-.winobj/resource.h: .winobj/settings.h FORCE
-	@printf '#define ROGUE_EXE "%s.exe\\0"\n#define ROGUE_INTERNAL "%s\\0"\n#define ROGUE_WIZARD %s\n#define ROGUE_ORIGINAL %s\n' $(call quote,$(PROGRAM)) $(call quote,$(PROGRAM)) $(if $(filter 1,$(MASTER)),1,0) $(if $(filter 1,$(ORIGINAL)),1,0) > $@.tmp
-	@cmp -s $@.tmp $@ || mv $@.tmp $@
-	@rm -f $@.tmp
-$(RESOURCE): src/windows/rogue.rc src/windows/rogue.ico .winobj/resource.h .winobj/build.flags Makefile.win
-	$(WINDRES) -I.winobj -Isrc/windows -i src/windows/rogue.rc -O coff -o $@
-$(PROGRAM).exe: $(OBJECTS) $(RESOURCE)
+	$(CC) $(CPPFLAGS) $(INCLUDES) $(CFLAGS) $(WINFLAGS) -include $(BUILD_DIR)/settings.h -c $< -o $@
+$(RESOURCE): src/windows/rogue.rc src/windows/rogue.ico $(BUILD_DIR)/resource.h $(BUILD_DIR)/build.flags Makefile.win
+	$(WINDRES) -I$(BUILD_DIR) -Isrc/windows -i src/windows/rogue.rc -O coff -o $@
+$(BUILD_DIR)/binary.exe: $(OBJECTS) $(RESOURCE)
 	$(CC) $(LDFLAGS) -o $@ $(OBJECTS) $(RESOURCE) $(LDLIBS)
 clean:
 	rm -rf .winobj
