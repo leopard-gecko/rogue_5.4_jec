@@ -1,0 +1,74 @@
+# Windows 10/11, MSYS2 UCRT64 and PDCursesMod VT.
+# Cross compiling: override CC and MINGW_PREFIX on the make command line.
+-include config.mk
+CC = gcc
+WINDRES ?= $(if $(filter %gcc,$(firstword $(CC))),$(patsubst %gcc,%windres,$(firstword $(CC))),windres)
+MINGW_PREFIX ?= /ucrt64
+DEFAULT_PROGRAM ?= rogue
+PROGRAM ?= $(if $(PROG),$(PROG),$(DEFAULT_PROGRAM))
+FILEDIR ?= .
+# The two distributed editions use the standard edition's data basename.
+DATA_PROGRAM ?= $(PROGRAM)
+ORIGINAL ?= 0
+ifneq ($(filter-out clean dist.src dist.win,$(if $(MAKECMDGOALS),$(MAKECMDGOALS),all)),)
+ifneq ($(filter ~ ~/%,$(FILEDIR)),)
+WIN_HOME := $(shell cygpath -m "$(HOME)" 2>/dev/null)
+ifeq ($(strip $(WIN_HOME)),)
+$(error FILEDIR=~ requires cygpath from the MSYS2 UCRT64 shell)
+endif
+RESOLVED_FILEDIR := $(if $(filter ~,$(FILEDIR)),$(WIN_HOME),$(patsubst ~/%,$(WIN_HOME)/%,$(FILEDIR)))
+else
+RESOLVED_FILEDIR := $(FILEDIR)
+endif
+endif
+CFLAGS ?= -O2
+override CPPFLAGS += -I"$(MINGW_PREFIX)/include/pdcurses"
+WINFLAGS = -std=gnu89 -fsigned-char -fwrapv -fno-strict-aliasing \
+           -DPDC_WIDE=1 -DPDC_FORCE_UTF8=1 -DALLSCORES -Wno-return-type \
+           -Wno-incompatible-pointer-types -Wno-implicit-function-declaration \
+           -Wno-int-conversion -Wno-builtin-declaration-mismatch
+ifeq ($(MASTER),1)
+WINFLAGS += -DMASTER
+endif
+ifeq ($(ORIGINAL),1)
+WINFLAGS += -DJEC_ORIGINAL_DEFAULTS
+endif
+SOURCES := $(wildcard src/*.c)
+HEADERS := $(wildcard src/*.h)
+OBJECTS := $(patsubst src/%.c,.winobj/%.o,$(SOURCES))
+RESOURCE := .winobj/rogue-res.o
+LDLIBS ?= -L"$(MINGW_PREFIX)/lib" -lpdcurses_vt -lwinmm -luser32 -lgdi32 -lcomdlg32 -lshell32 -ladvapi32
+quote = '$(subst ','"'"',$(1))'
+.PHONY: all clean wizard original FORCE dist.src dist.win
+all: $(PROGRAM).exe
+.winobj/settings.h: FORCE
+	@mkdir -p .winobj
+	@./settings.sh $(call quote,$(PROGRAM)) $(call quote,$(RESOLVED_FILEDIR)) $(call quote,$(DATA_PROGRAM)) > $@.tmp && { cmp -s $@.tmp $@ || mv $@.tmp $@; rm -f $@.tmp; }
+.winobj/build.flags: FORCE
+	@mkdir -p .winobj
+	@printf '%s\n' $(call quote,$(CC) $(CPPFLAGS) $(CFLAGS) $(WINFLAGS) $(LDFLAGS) $(LDLIBS) $(WINDRES)) > $@.tmp
+	@cmp -s $@.tmp $@ || mv $@.tmp $@
+	@rm -f $@.tmp
+.winobj/%.o: src/%.c $(HEADERS) .winobj/settings.h .winobj/build.flags Makefile.win
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WINFLAGS) -include .winobj/settings.h -c $< -o $@
+.winobj/resource.h: .winobj/settings.h FORCE
+	@printf '#define ROGUE_EXE "%s.exe\\0"\n#define ROGUE_INTERNAL "%s\\0"\n#define ROGUE_WIZARD %s\n#define ROGUE_ORIGINAL %s\n' $(call quote,$(PROGRAM)) $(call quote,$(PROGRAM)) $(if $(filter 1,$(MASTER)),1,0) $(if $(filter 1,$(ORIGINAL)),1,0) > $@.tmp
+	@cmp -s $@.tmp $@ || mv $@.tmp $@
+	@rm -f $@.tmp
+$(RESOURCE): windows/rogue.rc windows/rogue.ico .winobj/resource.h .winobj/build.flags Makefile.win
+	$(WINDRES) -I.winobj -Iwindows -i windows/rogue.rc -O coff -o $@
+$(PROGRAM).exe: $(OBJECTS) $(RESOURCE)
+	$(CC) $(LDFLAGS) -o $@ $(OBJECTS) $(RESOURCE) $(LDLIBS)
+clean:
+	rm -rf .winobj
+	rm -f "$(PROGRAM).exe"
+wizard:
+	$(MAKE) -f Makefile.win MASTER=1 all
+original:
+	$(MAKE) -f Makefile.win PROGRAM=$(call quote,$(PROGRAM)_original) DATA_PROGRAM=$(call quote,$(DATA_PROGRAM)) ORIGINAL=1 all
+
+# Keep packaging independent of local objects, config.mk and saved games.
+dist.src:
+	@./scripts/dist.sh src
+dist.win:
+	+@DIST_MAKE=$(call quote,$(MAKE)) DIST_CC=$(call quote,$(CC)) DIST_WINDRES=$(call quote,$(WINDRES)) DIST_MINGW_PREFIX=$(call quote,$(MINGW_PREFIX)) ./scripts/dist.sh win $(call quote,$(PROGRAM))

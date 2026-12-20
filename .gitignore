@@ -1,0 +1,14 @@
+.obj/
+.winobj/
+.dist.*/
+config.mk
+rogue
+*.exe
+*.save
+*.scr
+*.rec
+*.o
+*-src.zip
+*-src.tar.gz
+*-windows.zip
+__pycache__/

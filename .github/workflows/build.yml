@@ -1,0 +1,29 @@
+name: Build Rogue 5.4 JEC
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v[0-9][0-9][0-9]']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-core.yml
+    with:
+      release_assets: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    uses: ./.github/workflows/release-core.yml
+    permissions:
+      contents: write
+    with:
+      tag_name: ${{ github.ref_name }}
+      target_sha: ${{ github.sha }}
+      create_tag: false
+      test_mode: false

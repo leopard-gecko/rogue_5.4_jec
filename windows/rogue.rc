@@ -1,0 +1,38 @@
+// Windows Explorer icon and executable metadata.
+#include "resource.h"
+
+1 ICON "rogue.ico"
+
+1 VERSIONINFO
+ FILEVERSION 5,4,0,0
+ PRODUCTVERSION 5,4,0,0
+ FILEFLAGSMASK 0x3f
+ FILEFLAGS 0
+ FILEOS 0x00040004
+ FILETYPE 1
+ FILESUBTYPE 0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+#if ROGUE_WIZARD
+            VALUE "FileDescription", "Rogue 5.4 JEC (wizard)\0"
+#elif ROGUE_ORIGINAL
+            VALUE "FileDescription", "Rogue 5.4 JEC (original settings)\0"
+#else
+            VALUE "FileDescription", "Rogue 5.4 JEC\0"
+#endif
+            VALUE "FileVersion", "5.4\0"
+            VALUE "InternalName", ROGUE_INTERNAL
+            VALUE "OriginalFilename", ROGUE_EXE
+            VALUE "ProductName", "Rogue\0"
+            VALUE "ProductVersion", "5.4\0"
+            VALUE "LegalCopyright", "See LICENSE.TXT\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

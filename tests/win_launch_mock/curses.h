@@ -1,0 +1,1 @@
+typedef struct MockWindow WINDOW;

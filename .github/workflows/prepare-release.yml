@@ -1,0 +1,80 @@
+name: Prepare release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'New release tag (e.g. v001)'
+        type: string
+        required: true
+      target_commit:
+        description: Optional full 40-character commit SHA; blank uses the selected branch HEAD
+        type: string
+        default: ''
+      test_mode:
+        description: Test only (build and generate Formulas; do not create a tag or Release)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rogue54-prepare-${{ inputs.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      target_sha: ${{ steps.check.outputs.target_sha }}
+    steps:
+      - name: Validate tag and target commit
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag_name }}
+          REQUESTED_COMMIT: ${{ inputs.target_commit }}
+          TEST_MODE: ${{ inputs.test_mode }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]{3}$ ]] || {
+            echo 'Tag must be v followed by three digits (e.g. v001).' >&2
+            exit 1
+          }
+          target_sha="${REQUESTED_COMMIT:-$GITHUB_SHA}"
+          [[ "$target_sha" =~ ^[0-9a-fA-F]{40}$ ]] || {
+            echo 'Target commit must be a full 40-character SHA.' >&2
+            exit 1
+          }
+          target_sha="${target_sha,,}"
+          actual_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$target_sha" --jq '.sha')
+          [[ "$actual_sha" == "$target_sha" ]] || exit 1
+          if [[ "$TEST_MODE" != true ]]; then
+            refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq '.[].ref')
+            releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+            if grep -Fxq "refs/tags/$TAG" <<< "$refs" || grep -Fxq "$TAG" <<< "$releases"; then
+              echo "Tag or Release $TAG already exists; stopping without changes." >&2
+              exit 1
+            fi
+          fi
+          echo "target_sha=$target_sha" >> "$GITHUB_OUTPUT"
+          echo "Preparing $TAG from $target_sha"
+
+  build:
+    needs: check
+    uses: ./.github/workflows/build-core.yml
+    with:
+      target_sha: ${{ needs.check.outputs.target_sha }}
+      release_assets: true
+
+  draft:
+    needs: [check, build]
+    uses: ./.github/workflows/release-core.yml
+    permissions:
+      contents: write
+    with:
+      tag_name: ${{ inputs.tag_name }}
+      target_sha: ${{ needs.check.outputs.target_sha }}
+      create_tag: true
+      test_mode: ${{ inputs.test_mode }}

@@ -1,0 +1,141 @@
+name: Draft release (shared jobs)
+
+on:
+  workflow_call:
+    inputs:
+      tag_name:
+        type: string
+        required: true
+      target_sha:
+        type: string
+        required: true
+      create_tag:
+        type: boolean
+        required: true
+      test_mode:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  assets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.target_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v6
+        with:
+          name: release-source-tarball
+          path: release/source
+      - uses: actions/download-artifact@v6
+        with:
+          name: release-windows-zip
+          path: release/windows
+      - name: Check original release assets
+        run: |
+          set -euo pipefail
+          tar -tzf release/source/rogue-src.tar.gz > /dev/null
+          unzip -tq release/windows/rogue-windows.zip
+          sha256sum release/source/rogue-src.tar.gz release/windows/rogue-windows.zip | tee checksums.txt
+          {
+            if [[ "${{ inputs.test_mode }}" == true ]]; then
+              echo '### Test completed — no tag or Release will be created'
+            else
+              echo '### Verified release assets'
+            fi
+            echo '```text'
+            cat checksums.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Generate Homebrew Formulas
+        env:
+          TAG: ${{ inputs.tag_name }}
+        run: |
+          set -euo pipefail
+          python3 scripts/generate-homebrew-formulas.py \
+            --repository "$GITHUB_REPOSITORY" --tag "$TAG" \
+            --source release/source/rogue-src.tar.gz --output-dir homebrew-formulas
+          ruby -c homebrew-formulas/rogue.rb
+          ruby -c homebrew-formulas/rogue-wizard.rb
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: homebrew-formulas-${{ inputs.test_mode && 'test-' || '' }}${{ inputs.tag_name }}
+          path: homebrew-formulas/
+          if-no-files-found: error
+
+      - name: Describe Formula artifacts
+        env:
+          TEST_MODE: ${{ inputs.test_mode }}
+        run: |
+          if [[ "$TEST_MODE" == true ]]; then
+            echo 'Homebrew Formulas are previews only; do not publish them to the tap.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Homebrew Formulas are available under Artifacts. Publish the draft Release before updating the tap.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  publish:
+    if: ${{ !inputs.test_mode }}
+    needs: assets
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: rogue54-release-${{ inputs.tag_name }}
+      cancel-in-progress: false
+    # Do not execute source files from the requested commit with a write token.
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: release-source-tarball
+          path: release/source
+      - uses: actions/download-artifact@v6
+        with:
+          name: release-windows-zip
+          path: release/windows
+      - name: Create draft Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag_name }}
+          TARGET_SHA: ${{ inputs.target_sha }}
+          CREATE_TAG: ${{ inputs.create_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]{3}$ ]] || exit 1
+          [[ "$TARGET_SHA" =~ ^[0-9a-fA-F]{40}$ ]] || exit 1
+          # Resolve an annotated tag/event SHA to its commit if necessary.
+          target=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TARGET_SHA" --jq '.sha')
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "$TAG" <<< "$releases"; then
+            echo "Release $TAG already exists; leaving it untouched." >&2
+            exit 1
+          fi
+          if [[ "$CREATE_TAG" == true ]]; then
+            refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq '.[].ref')
+            if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then
+              echo "Tag $TAG already exists; leaving it untouched." >&2
+              exit 1
+            fi
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f "ref=refs/tags/$TAG" -f "sha=$target" > /dev/null
+          fi
+          # Verify the live tag points to the tested commit (including annotated tags).
+          obj=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object | [.type, .sha] | @tsv')
+          read -r type sha <<< "$obj"
+          while [[ "$type" == tag ]]; do
+            obj=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq '.object | [.type, .sha] | @tsv')
+            read -r type sha <<< "$obj"
+          done
+          [[ "$type" == commit && "$sha" == "$target" ]] || {
+            echo 'The tag does not point to the tested commit.' >&2
+            exit 1
+          }
+          gh release create "$TAG" release/source/rogue-src.tar.gz release/windows/rogue-windows.zip \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "Rogue 5.4 JEC ${TAG#v}" \
+            --notes "Rogue 5.4 JEC ${TAG#v} source and Windows distribution."

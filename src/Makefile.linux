@@ -1,0 +1,140 @@
+#
+# Makefile for building rogue 5.4 with gcc or clang on Linux
+#
+# CFLAGS may be replaced, with a distribution's own flags for one.
+# REQUIRED comes after it, so that nothing in CFLAGS undoes it, and
+# lets the compiler build the 1985 source as it stands:
+#
+#   -std=gnu89
+#	The source is C from before the 1989 standard: old-style
+#	function definitions, functions called without being declared
+#	and types left to default to int.  Later standards do not
+#	allow these.
+#   -w
+#	Silence the warnings that style draws.
+#   -fsigned-char
+#	The source keeps small numbers in a char, the two halves of
+#	a direction among them, and takes it that a char can be
+#	negative, as it could on a VAX.  On ARM and several other
+#	machines it cannot unless the compiler is told.
+#   -fwrapv
+#	The random number generator multiplies its seed and lets the
+#	result overflow.  gcc otherwise assumes that signed arithmetic
+#	never overflows.
+#   -fno-strict-aliasing
+#	At -O2 gcc assumes that pointers to different types never
+#	point at the same storage.  The source was written before
+#	that rule; options.c, for one, keeps pointers to its char
+#	options as pointers to int.
+#   -D_FILE_OFFSET_BITS=64
+#	stat() and fstat() report 64-bit inode numbers and sizes on a
+#	32-bit system as well.  They otherwise fail for a file whose
+#	inode number does not fit in 32 bits, and the game can then
+#	neither restore a game saved there nor keep its scores there.
+#
+# gcc and clang do not take all the same flags, and not every version
+# of either takes them all, so each of these is used only if $(CC)
+# accepts it:
+#
+#   -Wno-error=return-type
+#	Functions with no declared type return without a value,
+#	which clang makes an error.
+#   -Wno-error=incompatible-function-pointer-types
+#	Signal handlers are functions with no declared type, which
+#	makes them int and not void.  clang makes that an error too.
+#
+# rogue 5.4's Makefile leaves its load limits, -DMAXLOAD=40 and
+# -DCHECKTIME=4, commented out, and so does this one: a machine that
+# is running many games at once, as Rog-O-Matic does, would otherwise
+# turn new games away.  MAXLOAD, MAXUSERS and CHECKTIME can be given
+# in DEFS.  LOADAV, which that line has with them, is always given:
+# it has the game define loadav(), which asks getloadavg() for the
+# load average.  So is UCOUNT, which has it define ucount(), which
+# counts the logins that getutxent() gives.  No system has either as
+# a call of its own now, and a game built with MAXLOAD or MAXUSERS
+# would otherwise not link.
+#
+# SCOREFILE says where the scores are kept.  It is
+# ~/.local/rogue5.4/scorefile unless it is given on the make line,
+# and make writes $(HOME) out when it builds, as open() does not
+# know ~.  Set it empty to keep no scores.  No scores are kept if
+# the file is not there; 'make -f Makefile.linux install' makes it,
+# empty.  Nor are they kept in anything but a plain file with one
+# link.  A rogue installed set-id needs a SCOREFILE of its own, in a
+# directory that only the id it runs as can write: the default is in
+# the home directory of whoever built it.
+#
+CC=	gcc
+CFLAGS=	-O2 -g
+SCOREFILE= $(HOME)/.local/rogue5.4/scorefile
+SF=	$(if $(SCOREFILE),-DSCOREFILE='"$(SCOREFILE)"')
+REQUIRED= -std=gnu89 -w -fsigned-char -fwrapv -fno-strict-aliasing \
+	-D_FILE_OFFSET_BITS=64 -DLOADAV -DUCOUNT $(ACCEPTED) $(SF) $(DEFS)
+accepts= $(shell $(CC) -Werror $(1) -E -x c /dev/null >/dev/null 2>&1 \
+	&& echo $(1))
+ACCEPTED:= $(call accepts,-Wno-error=return-type) \
+	$(call accepts,-Wno-error=incompatible-function-pointer-types)
+# crypt(), which checks the wizard's password, is in libcrypt.
+CRLIB=	-lcurses -lcrypt
+OBJS=	vers.o extern.o armor.o chase.o command.o daemon.o \
+	daemons.o fight.o init.o io.o list.o main.o misc.o \
+	monsters.o move.o new_level.o options.o pack.o passages.o potions.o \
+	rg.o rings.o rip.o rooms.o save.o scrolls.o sticks.o things.o \
+	weapons.o wizard.o mach_dep.o
+
+rogue: $(OBJS)
+	$(CC) $(CFLAGS) $(REQUIRED) $(LDFLAGS) -o rogue $(OBJS) $(CRLIB)
+
+.c.o:
+	$(CC) $(CFLAGS) $(CPPFLAGS) $(REQUIRED) -c $<
+
+$(OBJS): rogue.h extern.h
+mach_dep.o: mach_dep.h
+
+#
+# 'make -f Makefile.linux check' builds check/rogue with the address
+# sanitizer.  That rogue stops with a report on any read or write
+# outside an array and on any use of freed memory.  DUMP keeps rogue
+# from catching the fault signals itself.
+#
+.PHONY: check
+check:
+	mkdir -p check
+	cd check && ln -sf ../*.c ../*.h ../Makefile.linux . && \
+	$(MAKE) -f Makefile.linux rogue \
+	    DEFS="-DDUMP -fsanitize=address -fno-omit-frame-pointer"
+
+#
+# 'make -f Makefile.linux cover' builds cover/rogue to record which
+# lines are executed.  The counts build up in cover/*.gcda over every
+# game played with it that ends by itself (a killed game records
+# nothing).  'make -f Makefile.linux cover-report' then writes one
+# annotated listing per source file to cover/*.c.gcov, in which lines
+# never run are marked #####, and prints a summary.
+#
+.PHONY: cover cover-report
+cover:
+	mkdir -p cover
+	cd cover && ln -sf ../*.c ../*.h ../Makefile.linux . && \
+	$(MAKE) -f Makefile.linux rogue CFLAGS="-O0 -g --coverage"
+
+cover-report:
+	cd cover && gcov -f *.gcda > gcov.out 2>&1; \
+	awk -f ../cover.awk gcov.out
+
+#
+# 'make -f Makefile.linux install' makes the directory the score file
+# goes in, and the score file itself, empty, if it is not there yet.
+# Run it as whoever built rogue: under sudo, $(HOME) may be root's.
+# A HOME with a space or a quote in it is not handled; give a
+# SCOREFILE without them.
+#
+.PHONY: install
+install:
+	@test -n "$(SCOREFILE)" || { echo "SCOREFILE is not set"; exit 1; }
+	(umask 022 && mkdir -p "$(dir $(SCOREFILE))")
+	test -f "$(SCOREFILE)" || (umask 077 && : > "$(SCOREFILE)")
+
+clean:
+	rm -f $(OBJS) rogue
+	rm -rf check cover

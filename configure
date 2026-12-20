@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+program=rogue
+dir=.
+prefix=/usr/local
+for arg do
+ case "$arg" in
+ --program=*) program=${arg#*=};;
+ --file-dir=*) dir=${arg#*=};;
+ --prefix=*) prefix=${arg#*=};;
+ --help|-h) echo './configure [--program=rogue] [--file-dir=DIR] [--prefix=/usr/local]'; exit 0;;
+ *) echo "Unknown option: $arg" >&2; exit 1;;
+ esac
+done
+case "$dir" in '~') dir=$HOME;; '~/'*) dir=$HOME/${dir#??};; esac
+# MSYS2 paths such as /c/Users/... must be usable by the native EXE.
+if [ "${MSYSTEM:-}" = UCRT64 ]; then
+ case "$dir" in /*|[A-Za-z]:/*) dir=$(cygpath -m "$dir");; esac
+fi
+case "$dir$prefix" in *'#'*|*'$'*|*'\'*|*'"'*|*'`'*|*'
+'*) echo 'Unsupported character in path' >&2; exit 1;; esac
+./settings.sh "$program" "$dir" >/dev/null
+mkdir -p -- "$dir"
+printf 'DEFAULT_PROGRAM := %s\nFILEDIR := %s\nPREFIX := %s\n' "$program" "$dir" "$prefix" > config.mk
+printf 'Program: %s\nData directory: %s\n' "$program" "$dir"

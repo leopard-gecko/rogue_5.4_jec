@@ -1,0 +1,24 @@
+class Rogue < Formula
+  desc "Rogue 5.4 with Japanese/English, color, and modern OS support"
+  homepage "@HOMEPAGE@"
+  url "@SOURCE_URL@"
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  on_linux do
+    depends_on "libxcrypt"
+    depends_on "ncurses"
+  end
+
+  def install
+    system "make", "PROGRAM=rogue", "FILEDIR=."
+    bin.install "rogue"
+    doc.install "README_mac_linux_ja.md", "README_mac_linux_en.md",
+                "rogue_ja.html", "rogue_en.html", "rogue_ja.txt", "rogue_en.txt", "LICENSE.TXT"
+  end
+
+  test do
+    system "#{bin}/rogue", "-s"
+    assert_predicate testpath/"rogue.scr", :file?
+  end
+end

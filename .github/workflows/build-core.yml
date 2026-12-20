@@ -1,0 +1,188 @@
+name: Build Rogue 5.4 JEC (shared jobs)
+
+on:
+  workflow_call:
+    inputs:
+      target_sha:
+        description: Exact commit to build; empty uses the triggering revision
+        type: string
+        default: ''
+      release_assets:
+        description: Also stage the original release archives
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, name: linux-x64 }
+          - { os: ubuntu-24.04-arm, name: linux-arm64 }
+          - { os: macos-15-intel, name: macos-intel }
+          - { os: macos-15, name: macos-arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.target_sha || github.sha }}
+          persist-credentials: false
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libncurses-dev libcrypt-dev zip python3-pexpect
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          make -j2
+          mkdir -p dist
+          cp rogue dist/
+
+      - name: Linux integration tests
+        if: matrix.name == 'linux-x64'
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 tests/editor_pty.py ./rogue
+          /usr/bin/python3 tests/file_safety_pty.py ./rogue
+          /usr/bin/python3 tests/cursor_game_pty.py ./rogue
+          cc -std=gnu89 -Isrc src/jec_color.c tests/score_palette.c -lncursesw -o /tmp/rogue-score-palette
+          /usr/bin/python3 tests/score_palette_pty.py /tmp/rogue-score-palette
+          /usr/bin/python3 tests/score_screen_pty.py ./rogue
+          cc -std=gnu89 -D_WIN32 -Itests/win_console_mock -Isrc src/jec_win_console.c tests/win_console_mock/test.c -o /tmp/rogue-console-test
+          /tmp/rogue-console-test
+          cc -std=gnu89 -Wall -Wextra -Werror -D_WIN32 -Itests/win_replay_mock -Isrc src/jec_win_replay.c tests/win_replay_mock/test.c -o /tmp/rogue-replay-test
+          /tmp/rogue-replay-test
+          cc -std=gnu89 -Wall -Wextra -Werror -D_WIN32 -Itests/win_launch_mock -Isrc src/jec_win_launch.c tests/win_launch_mock/test.c -o /tmp/rogue-launch-test
+          /tmp/rogue-launch-test
+          cc -std=gnu89 -Wall -Wextra -Werror -D_WIN32 -Itests/win_unicode_mock -Isrc tests/win_unicode_mock/test.c src/jec_win_input.c src/jec_win_text.c src/unicode_text.c -o /tmp/rogue-win-unicode-test
+          /tmp/rogue-win-unicode-test
+
+      - name: Test shared saves and edition defaults
+        if: matrix.name == 'linux-x64'
+        run: |
+          set -euo pipefail
+          make clean
+          make -j2 CPPFLAGS=-DJEC_ORIGINAL_DEFAULTS
+          /usr/bin/python3 tests/edition_pty.py ./dist/rogue ./rogue
+
+      - name: Build wizard edition
+        run: |
+          set -euo pipefail
+          make clean
+          make -j2 CFLAGS='-O2 -DMASTER'
+          cp rogue dist/rogue-wizard
+
+      - name: Verify standard and wizard-capable data handling
+        if: matrix.name == 'linux-x64'
+        run: /usr/bin/python3 tests/homebrew_pty.py ./dist/rogue ./dist/rogue-wizard
+
+      - name: Verify authenticated wizard replay
+        if: matrix.name == 'linux-x64'
+        run: /usr/bin/python3 tests/wizard_replay_pty.py
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rogue-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
+
+      - name: Check source archives and Homebrew Formula generation
+        if: matrix.name == 'linux-x64'
+        run: |
+          set -euo pipefail
+          make dist.src
+          /usr/bin/python3 tests/homebrew_formulas.py
+
+      - uses: actions/upload-artifact@v6
+        if: matrix.name == 'linux-x64' && inputs.release_assets
+        with:
+          name: release-source-tarball
+          path: rogue-src.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: msys2 {0}
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+    steps:
+      - name: Configure Git line endings
+        shell: pwsh
+        run: git config --global core.autocrlf input
+
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.target_sha || github.sha }}
+          persist-credentials: false
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-binutils
+            mingw-w64-ucrt-x86_64-pdcurses
+            libarchive
+            zip
+            unzip
+            python
+
+      - name: Windows replay supervisor test
+        run: |
+          set -euo pipefail
+          mkdir -p '再プレイ Rogue 5.4'
+          gcc -I/ucrt64/include/pdcurses -DPDC_WIDE=1 src/jec_win_replay.c tests/win_replay_native.c -lshell32 -o '再プレイ Rogue 5.4/replay_probe.exe'
+          './再プレイ Rogue 5.4/replay_probe.exe'
+
+      - name: Verify native score and reverse attributes
+        # Use a real 80x24 pseudoconsole, not the Actions output pipe.
+        run: |
+          gcc -std=gnu89 -DPDC_WIDE=1 -DPDC_FORCE_UTF8=1 -I/ucrt64/include/pdcurses -Isrc src/jec_color.c src/jec_win_text.c src/unicode_text.c tests/score_palette.c -L/ucrt64/lib -lpdcurses_vt -lwinmm -luser32 -lgdi32 -lcomdlg32 -lshell32 -ladvapi32 -o score_palette_probe.exe
+          gcc -std=gnu89 -municode tests/win_conpty_probe.c -o conpty_probe.exe
+          ./conpty_probe.exe score_palette_probe.exe
+
+      - name: Build and verify Windows distribution
+        run: |
+          set -euo pipefail
+          make dist.src
+          make dist.win
+          python3 tests/dist_smoke.py .
+          mkdir -p dist-artifact
+          bsdtar -xf rogue-windows.zip -C dist-artifact
+
+      - name: Build and verify wizard edition
+        run: |
+          set -euo pipefail
+          make -j2 MASTER=1
+          python3 tests/win_resources.py rogue.exe --wizard
+
+      # Upload the extracted folder, not the ZIP, for one-step Actions downloads.
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rogue-windows-x64
+          path: dist-artifact/
+          if-no-files-found: error
+
+      # Release needs the actual ZIP from make dist.win, without a second ZIP layer.
+      - uses: actions/upload-artifact@v6
+        if: inputs.release_assets
+        with:
+          name: release-windows-zip
+          path: rogue-windows.zip
+          if-no-files-found: error
+          compression-level: 0
