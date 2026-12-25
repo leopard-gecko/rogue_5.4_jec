@@ -43,7 +43,7 @@ bool silent;
 	if ((obj = find_obj(Hero.y, Hero.x)) == NULL)
 	{
 	    if (Jec_ja)
-                addmsg(Terse ? "何もない。" : "ここには拾えるものは何もない。");
+                addmsg(Terse ? "ここには何もない。" : "ここには拾えるものは何もない。");
             else
             {
                 if (!Terse) addmsg("there is ");

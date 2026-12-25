@@ -350,7 +350,7 @@ over:
 		    {
 			when '|': msg("@ %d,%d", Hero.y, Hero.x);
 			when 'C': create_obj();
-			when '$': msg(JSTR("持ちものの数 = %d", "Inpack = %d"), Inpack);
+			when '$': msg(JSTR("荷物の数：%d", "Inpack = %d"), Inpack);
 			when CTRL('G'): inventory(Lvl_obj, 0);
 			when CTRL('W'): whatis(FALSE, 0);
 			when CTRL('D'): Level++; new_level();
@@ -510,9 +510,10 @@ foundone:
 			    if (!Terse)
 				addmsg(JSTR("あなたは", "you found "));
 			    if (Jec_ja && *fp == TRAP)
-                                msg("%sを見つけた。", found);
-                            else
-                                msg(*fp == PASSAGE ? JSTR("隠し通路を見つけた。", "a secret passage") : found);
+				msg("%sを見つけた。", found);
+			    else
+				msg("%s", *fp == PASSAGE ?
+				    JSTR("隠し通路を見つけた。", "a secret passage") : found);
 			}
 			fp[1] |= F_REAL;
 			Count = 0;
@@ -838,8 +839,8 @@ register char *where;
             addmsg("%c) %s", cur->o_packch, jec_message_name(cur, TRUE));
             if (!Terse) addmsg("（%s）", action);
             Inv_describe = TRUE;
-            if (where) addmsg(" %s", Terse ? (left ? "(L)" : "(R)") :
-                                           (left ? "左手" : "右手"));
+            if (where) addmsg(" （%s）", Terse ? (left ? "左" : "右") :
+                                      (left ? "左手" : "右手"));
             endmsg();
         } else if (where)
             msg("%sに指輪をはめていない。", left ? "左手" : "右手");

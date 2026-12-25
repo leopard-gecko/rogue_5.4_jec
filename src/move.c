@@ -105,7 +105,7 @@ over:
     ch = winat(nh.y, nh.x);
     if (on(Player, ISHELD) && ch != 'F')
     {
-	msg(JSTR("怪物に捕らえられている。", "you are being held"));
+	msg(JSTR("怪物につかまえられている。", "you are being held"));
 	To_death = FALSE;
 	Running = FALSE;
 	return;

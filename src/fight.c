@@ -205,7 +205,7 @@ register THING *mp;
                         else
                         {
                             addmsg("you are frozen");
-                            if (!Terse) addmsg(" by the %s", mname);
+                            if (!Terse) addmsg(" by %s", mname);
                         }
 			endmsg();
 		    }
@@ -522,8 +522,9 @@ bool noend;
     if (To_death)
 	return;
     if (Jec_ja) {
-        addmsg("%sは%sに命中した。", weap->o_type == WEAPON ?
-            jec_weapon(Weap_info[weap->o_which].oi_name) : "投げた物", mname);
+        if (weap->o_type == WEAPON)
+            addmsg("%sは", jec_weapon(Weap_info[weap->o_which].oi_name));
+        addmsg("%sに命中した。", mname);
         if (!noend) endmsg();
         return;
     }
@@ -602,7 +603,7 @@ bool noend;
             "攻撃したが当たらなかった。"
         };
         if (Terse)
-            addmsg("%sの攻撃が外れた。", er ? er : "あなた");
+            addmsg("%sは攻撃したが外れた。", er ? er : "あなた");
         else
             addmsg("%sは%sに%s", er ? er : "あなた", ee ? ee : "あなた", verbs[rnd(4)]);
         if (!noend) endmsg();

@@ -296,7 +296,7 @@ def:
 	    uncurse(Cur_weapon);
 	    uncurse(Cur_ring[LEFT]);
 	    uncurse(Cur_ring[RIGHT]);
-	    msg(choose_str(JSTR("宇宙の一体性に触れた気がした。", "you feel in touch with the Universal Onenes"),
+	    msg(choose_str(JSTR("宇宙の一体性に触れた気がした。", "you feel in touch with the Universal Oneness"),
 			   JSTR("誰かに見守られているような気がした。", "you feel as if somebody is watching over you")));
 	when S_AGGR:
 	    /*

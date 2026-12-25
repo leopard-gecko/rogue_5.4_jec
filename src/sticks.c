@@ -205,9 +205,9 @@ do_zap()
 		&& !save_throw(VS_MAGIC, tp))
 		    hit_monster(unc(bolt.o_pos), &bolt);
 	    else if (Terse)
-		msg(JSTR("ミサイルは消えた。", "missle vanishes"));
+		msg(JSTR("ミサイルは消えた。", "missile vanishes"));
 	    else
-		msg(JSTR("ミサイルは煙とともに消えてしまった。", "the missle vanishes with a puff of smoke"));
+		msg(JSTR("ミサイルは煙とともに消えてしまった。", "the missile vanishes with a puff of smoke"));
 	when WS_HASTE_M:
 	case WS_SLOW_M:
 	    y = Hero.y;
@@ -388,7 +388,7 @@ def:
                             else
                             {
                                 addmsg("the flame bounces");
-                                if (!Terse) addmsg("off the dragon");
+                                if (!Terse) addmsg(" off the dragon");
                             }
 			    endmsg();
 			}

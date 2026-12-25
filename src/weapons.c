@@ -41,7 +41,7 @@ int ydelta, xdelta;
     /*
      * Get which thing we are hurling
      */
-    if ((obj = get_item(JSTR("何を投げる", "throw"), WEAPON)) == NULL)
+    if ((obj = get_item(JSTR("どの武器を投げる", "throw"), WEAPON)) == NULL)
 	return;
     if (!dropcheck(obj) || is_current(obj))
 	return;
@@ -145,8 +145,8 @@ bool pr;
 	    endmsg();
 	    Has_hit = FALSE;
 	}
-	msg(JSTR("%sは地面に当たって消えた。", "the %s vanishes as it hits the ground"),
-	    obj->o_type == WEAPON ? jec_weapon(Weap_info[obj->o_which].oi_name) : JSTR("物", "object"));
+	msg(JSTR("%sは地面に落ちると、どこかに消えてしまった。", "%s vanishes as it hits the ground"),
+	    jec_message_name(obj, TRUE));
     }
     discard_obj(obj);
 }
@@ -254,7 +254,7 @@ bad:
     sp = jec_message_name(obj, TRUE);
     Cur_weapon = obj;
     if (!Terse)
-	addmsg(JSTR("あなたは", "you are now "));
+	addmsg(JSTR("武器を", "you are now "));
     msg(JSTR("%s (%c)に持ちかえた。", "wielding %s (%c)"), sp, obj->o_packch);
 }
 

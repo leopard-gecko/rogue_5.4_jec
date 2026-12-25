@@ -73,7 +73,7 @@ take_off()
     else
     {
         if (Terse) addmsg("was");
-        else addmsg("you used to be ");
+        else addmsg("you used to be");
         msg(" wearing %c) %s", obj->o_packch, jec_message_name(obj, TRUE));
     }
 }

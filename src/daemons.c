@@ -154,7 +154,7 @@ stomach()
 	if (Food_left < MORETIME && oldfood >= MORETIME)
 	{
 	    Hungry_state = 2;
-	    msg(choose_str(JSTR("腹がへって運動能力が妨害されてきたぞ。", "the munchies are interfering with your motor capabilites"),
+	    msg(choose_str(JSTR("腹がへって運動能力が妨害されてきたぞ。", "the munchies are interfering with your motor capabilities"),
 			   JSTR("そろそろ力がなくなってきた。", "you are starting to feel weak")));
 	}
 	else if (Food_left < 2 * MORETIME && oldfood >= 2 * MORETIME)
