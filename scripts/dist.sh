@@ -47,13 +47,18 @@ src)
     mv -f "$stage/rogue-src.tar.gz" "$stage/rogue-src.zip" "$root/"
     printf '%s\n' 'Created rogue-src.tar.gz and rogue-src.zip'
     ;;
-win)
+win|win-tree)
+    mode=$1
     program=${2:-rogue}
     # Reject arbitrary paths or shell metacharacters in archive/exe names.
     case "$program" in ''|[.-]*|*[!A-Za-z0-9_-]*)
         echo 'PROGRAM for dist.win must be a simple executable base name.' >&2
         exit 1;;
     esac
+    if [ "$mode" = win-tree ] && { [ -e "$root/dist-artifact" ] || [ -L "$root/dist-artifact" ]; }; then
+        echo 'dist-artifact already exists; leaving it untouched.' >&2
+        exit 1
+    fi
     copy_source "$stage/build"
     # Never package a developer build, a wizard build, or their private
     # FILEDIR/config.mk. Only explicit cross-toolchain inputs are carried over.
@@ -95,9 +100,16 @@ win)
         sed -e "s/rogue\\.save/$program.save/g" -e "s/rogue\\.scr/$program.scr/g" -e "s/rogue -r/$program -r/g" -e "s/rogue -s/$program -s/g" -e "s/rogue \&minus;s/$program \&minus;s/g" -e "s/rogue save_file/$program save_file/g" -e "s/rogue <i>save_file/$program <i>save_file/g" "rogue_$lang.html" > "$stage/$dir/$guide"
         { printf '\357\273\277'; awk -v name="$program" '{sub(/\r$/, ""); gsub(/rogue_original\.exe/, name "_original.exe"); gsub(/rogue\.exe/, name ".exe"); gsub(/rogue\.save/, name ".save"); gsub(/rogue\.scr/, name ".scr"); printf "%s\r\n", $0}' "src/windows/README_$lang.txt"; } > "$stage/$dir/README_$lang.txt"
     done
-    zip_tree "$stage" "$stage/$program-windows.zip" "$dir"
-    mv -f "$stage/$program-windows.zip" "$root/"
-    printf 'Created %s-windows.zip\n' "$program"
+    if [ "$mode" = win-tree ]; then
+        mkdir "$stage/dist-artifact"
+        mv "$stage/$dir" "$stage/dist-artifact/"
+        mv "$stage/dist-artifact" "$root/"
+        printf '%s\n' 'Created dist-artifact/'
+    else
+        zip_tree "$stage" "$stage/$program-windows.zip" "$dir"
+        mv -f "$stage/$program-windows.zip" "$root/"
+        printf 'Created %s-windows.zip\n' "$program"
+    fi
     ;;
-*) printf '%s\n' 'Usage: scripts/dist.sh src | win [PROGRAM]' >&2; exit 2;;
+*) printf '%s\n' 'Usage: scripts/dist.sh src | win [PROGRAM] | win-tree [PROGRAM]' >&2; exit 2;;
 esac

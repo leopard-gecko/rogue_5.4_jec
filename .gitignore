@@ -1,6 +1,7 @@
 .obj/
 .winobj/
 .dist.*/
+dist-artifact/
 config.mk
 rogue
 *.exe

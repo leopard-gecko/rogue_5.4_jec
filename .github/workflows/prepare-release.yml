@@ -12,7 +12,7 @@ on:
         type: string
         default: ''
       test_mode:
-        description: Test only (build and generate Formulas; do not create a tag or Release)
+        description: Test only (create distribution archives and Formulas; do not create a tag or Release)
         type: boolean
         default: false
 

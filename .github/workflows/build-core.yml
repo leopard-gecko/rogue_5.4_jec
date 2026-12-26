@@ -8,7 +8,7 @@ on:
         type: string
         default: ''
       release_assets:
-        description: Also stage the original release archives
+        description: Build release archives instead of the validation builds
         type: boolean
         default: false
 
@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   unix:
+    if: ${{ !inputs.release_assets }}
     strategy:
       fail-fast: false
       matrix:
@@ -37,7 +38,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential libncurses-dev libcrypt-dev zip
+          sudo apt-get install -y build-essential libncurses-dev libcrypt-dev
 
       - name: Build
         run: |
@@ -58,14 +59,26 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  source:
+    if: inputs.release_assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.target_sha || github.sha }}
+          persist-credentials: false
+
       - name: Build source archives
-        if: matrix.name == 'linux-x64'
         run: |
           set -euo pipefail
+          if ! command -v zip >/dev/null && ! command -v bsdtar >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y zip
+          fi
           make dist.src
 
       - uses: actions/upload-artifact@v6
-        if: matrix.name == 'linux-x64' && inputs.release_assets
         with:
           name: release-source-tarball
           path: rogue-src.tar.gz
@@ -104,24 +117,31 @@ jobs:
             libarchive
             zip
 
-      - name: Build Windows distribution
+      - name: Build Windows validation editions
+        if: ${{ !inputs.release_assets }}
         run: |
           set -euo pipefail
-          make dist.win
-          mkdir -p dist-artifact
-          bsdtar -xf rogue-windows.zip -C dist-artifact
+          make dist.win-tree
 
       - name: Build wizard edition
+        if: ${{ !inputs.release_assets }}
         run: |
           set -euo pipefail
           make -j2 wizard
 
-      # Upload the extracted folder, not the ZIP, for one-step Actions downloads.
+      # Upload the staged folder directly for one-step Actions downloads.
       - uses: actions/upload-artifact@v6
+        if: ${{ !inputs.release_assets }}
         with:
           name: rogue-windows-x64
           path: dist-artifact/
           if-no-files-found: error
+
+      - name: Build Windows release distribution
+        if: inputs.release_assets
+        run: |
+          set -euo pipefail
+          make dist.win
 
       # Release needs the actual ZIP from make dist.win, without a second ZIP layer.
       - uses: actions/upload-artifact@v6

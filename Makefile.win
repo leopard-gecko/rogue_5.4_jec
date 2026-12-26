@@ -10,7 +10,7 @@ FILEDIR ?= .
 # The two distributed editions use the standard edition's data basename.
 DATA_PROGRAM ?= $(PROGRAM)
 ORIGINAL ?= 0
-ifneq ($(filter-out clean dist.src dist.win,$(if $(MAKECMDGOALS),$(MAKECMDGOALS),all)),)
+ifneq ($(filter-out clean dist.src dist.win dist.win-tree,$(if $(MAKECMDGOALS),$(MAKECMDGOALS),all)),)
 ifneq ($(filter ~ ~/%,$(FILEDIR)),)
 WIN_HOME := $(shell cygpath -m "$(HOME)" 2>/dev/null)
 ifeq ($(strip $(WIN_HOME)),)
@@ -42,7 +42,7 @@ override RESOURCE := $(BUILD_DIR)/rogue-res.o
 LDLIBS ?= -L"$(MINGW_PREFIX)/lib" -lpdcurses_vt -lwinmm -luser32 -lgdi32 -lcomdlg32 -lshell32 -ladvapi32
 quote = '$(subst ','"'"',$(1))'
 # As on Unix, separate editions and invalidate settings before reading mtimes.
-.PHONY: all clean master wizard original dist.src dist.win $(PROGRAM).exe
+.PHONY: all clean master wizard original dist.src dist.win dist.win-tree $(PROGRAM).exe
 all: $(PROGRAM).exe
 $(PROGRAM).exe:
 	@test ! -L "$@"
@@ -82,5 +82,5 @@ original:
 # Keep packaging independent of local objects, config.mk and saved games.
 dist.src:
 	@./scripts/dist.sh src
-dist.win:
-	+@DIST_MAKE=$(call quote,$(MAKE)) DIST_CC=$(call quote,$(CC)) DIST_WINDRES=$(call quote,$(WINDRES)) DIST_MINGW_PREFIX=$(call quote,$(MINGW_PREFIX)) ./scripts/dist.sh win $(call quote,$(PROGRAM))
+dist.win dist.win-tree:
+	+@DIST_MAKE=$(call quote,$(MAKE)) DIST_CC=$(call quote,$(CC)) DIST_WINDRES=$(call quote,$(WINDRES)) DIST_MINGW_PREFIX=$(call quote,$(MINGW_PREFIX)) ./scripts/dist.sh $(patsubst dist.%,%,$@) $(call quote,$(PROGRAM))
