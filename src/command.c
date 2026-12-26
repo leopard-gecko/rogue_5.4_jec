@@ -273,7 +273,8 @@ over:
 		    wrefresh(curscr);
 		when 'v':
 		    After = FALSE;
-		    msg("version %s. (mctesq was here)", Release);
+		    msg(JSTR("バージョン %s. （マクテスク ここにあり）",
+			     "version %s. (mctesq was here)"), Release);
 		when 'S':
 		    After = FALSE;
 		    save_game();
