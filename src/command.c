@@ -837,11 +837,16 @@ register char *where;
                        (!strcmp(how, "wielding") ? "使っている" : "着ている");
         if (cur) {
             Inv_describe = FALSE;
-            addmsg("%c) %s", cur->o_packch, jec_message_name(cur, TRUE));
-            if (!Terse) addmsg("（%s）", action);
+            if (where && !Terse)
+                addmsg("あなたは%s(%c)を%sにはめている。",
+                       jec_message_name(cur, TRUE), cur->o_packch,
+                       left ? "左手" : "右手");
+            else {
+                addmsg("%c) %s", cur->o_packch, jec_message_name(cur, TRUE));
+                if (!Terse) addmsg("（%s）", action);
+                if (where) addmsg(" （%s）", left ? "左" : "右");
+            }
             Inv_describe = TRUE;
-            if (where) addmsg(" （%s）", Terse ? (left ? "左" : "右") :
-                                      (left ? "左手" : "右手"));
             endmsg();
         } else if (where)
             msg("%sに指輪をはめていない。", left ? "左手" : "右手");

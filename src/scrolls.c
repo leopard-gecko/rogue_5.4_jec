@@ -32,7 +32,7 @@ read_scroll()
 	if (!Terse)
 	    msg(JSTR("それには読めるところはない。", "there is nothing on it to read"));
 	else
-	    msg(JSTR("それは巻き物ではない。", "nothing to read"));
+	    msg(JSTR("それは読めない。", "nothing to read"));
 	return;
     }
     /*
@@ -63,7 +63,7 @@ read_scroll()
 		msg(JSTR("着ているよろいが、少しのあいだ%sに輝いた。", "your armor glows %s for a moment"), pick_color(JSTR("銀色", "silver")));
 	    }
 	    else
-		msg(JSTR("奇妙な喪失感をかんじた。", "you feel a strange sense of loss"));
+		msg(JSTR("何かを失ったような、ふしぎな気持ちだ。", "you feel a strange sense of loss"));
 	when S_HOLD:
 	    /*
 	     * Hold monster scroll.  Stop all monsters within two spaces
@@ -93,7 +93,7 @@ read_scroll()
 		Scr_info[S_HOLD].oi_know = TRUE;
 	    }
 	    else
-		msg(JSTR("奇妙な喪失感をかんじた。", "you feel a strange sense of loss"));
+		msg(JSTR("何かを失ったような、ふしぎな気持ちだ。", "you feel a strange sense of loss"));
 	when S_SLEEP:
 	    /*
 	     * Scroll which makes you fall asleep
@@ -274,7 +274,7 @@ def:
 	    }
 	when S_ENCH:
 	    if (Cur_weapon == NULL || Cur_weapon->o_type != WEAPON)
-		msg(JSTR("奇妙な喪失感をかんじた。", "you feel a strange sense of loss"));
+		msg(JSTR("何かを失ったような、ふしぎな気持ちだ。", "you feel a strange sense of loss"));
 	    else
 	    {
 		Cur_weapon->o_flags &= ~ISCURSED;
@@ -313,7 +313,7 @@ def:
 		    pick_color(JSTR("金色", "gold")));
 	    }
 	    else
-		msg(JSTR("奇妙な喪失感をかんじた。", "you feel a strange sense of loss"));
+		msg(JSTR("何かを失ったような、ふしぎな気持ちだ。", "you feel a strange sense of loss"));
 #ifdef MASTER
 	otherwise:
 	    msg(JSTR("なんてややこしい巻物だ！", "what a puzzling scroll!"));

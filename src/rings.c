@@ -25,7 +25,7 @@ ring_on()
     if (obj->o_type != RING)
     {
 	if (!Terse)
-	    msg(JSTR("それを指にはめるのは難しそうだ。", "it would be difficult to wrap that around a finger"));
+	    msg(JSTR("それを指のまわりに巻きつけるのは難しそうだ。", "it would be difficult to wrap that around a finger"));
 	else
 	    msg(JSTR("それは指輪ではない。", "not a ring"));
 	return;
@@ -73,9 +73,18 @@ ring_on()
 	    break;
     }
 
-    if (!Terse)
-	addmsg(JSTR("あなたは", "you are now wearing "));
-    msg(JSTR("%s (%c)をはめた", "%s (%c)"), jec_message_name(obj, TRUE), obj->o_packch);
+    if (Jec_ja) {
+        bool describe = Inv_describe;
+        Inv_describe = FALSE;
+        addmsg(Terse ? "%s (%c)" : "あなたは%s (%c)をはめた。",
+               jec_message_name(obj, TRUE), obj->o_packch);
+        Inv_describe = describe;
+        endmsg();
+    } else {
+        if (!Terse)
+            addmsg("you are now wearing ");
+        msg("%s (%c)", jec_message_name(obj, TRUE), obj->o_packch);
+    }
 }
 
 /*

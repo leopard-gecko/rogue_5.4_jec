@@ -270,7 +270,7 @@ eat()
 	if (!Terse)
 	    msg(JSTR("うげっ、そんなものを食べたら病気になってしまう。", "ugh, you would get ill if you ate that"));
 	else
-	    msg(JSTR("それは食べられない。", "that's Inedible!"));
+	    msg(JSTR("それは食べられない！", "that's Inedible!"));
 	return;
     }
     if (Food_left < 0)
