@@ -368,7 +368,7 @@ char *name;
 		dir->y = -dir->y;
 		dir->x = -dir->x;
 		c1--;
-		msg(JSTR("%sは、はねかえった。", "the %s bounces"), jec_weapon(name));
+		msg(JSTR("%sがはね返った。", "the %s bounces"), jec_weapon(name));
 		break;
 	    default:
 def:
@@ -384,7 +384,7 @@ def:
 			if (tp->t_type == 'D' && strcmp(name, "flame") == 0)
 			{
 			    if (Jec_ja)
-                                addmsg(Terse ? "炎ははねかえった。" : "炎はドラゴンにはねかえった。");
+                                addmsg(Terse ? "炎がはね返された。" : "炎はドラゴンにはね返された。");
                             else
                             {
                                 addmsg("the flame bounces");
@@ -402,7 +402,7 @@ def:
 			if (Terse)
 			    msg(JSTR("%sは外れた。", "%s misses"), jec_weapon(name));
 			else
-			    msg(JSTR("%sは、%sをかすめて通り過ぎた。", "the %s whizzes past %s"), jec_weapon(name), set_mname(tp));
+			    msg(JSTR("%sが%sをかすめて通り過ぎた。", "the %s whizzes past %s"), jec_weapon(name), set_mname(tp));
 		    }
 		}
 		else if (hit_hero && ce(pos, Hero))
@@ -410,7 +410,7 @@ def:
 		    hit_hero = FALSE;
 		    changed = !changed;
 		    if (save(VS_MAGIC))
-			msg(JSTR("%sがかすめて通り過ぎた。", "the %s whizzes by you"), jec_weapon(name));
+			msg(JSTR("%sがあなたをかすめて通り過ぎた。", "the %s whizzes by you"), jec_weapon(name));
 		    else
 		    {
 			if ((Pstats.s_hpt -= roll(6, 6)) <= 0)
@@ -422,7 +422,7 @@ def:
 			if (Terse)
 			    msg(JSTR("%sが当たった。", "the %s hits"), jec_weapon(name));
 			else
-			    msg(JSTR("%sによる攻撃が命中した。", "you are hit by the %s"), jec_weapon(name));
+			    msg(JSTR("%sがあなたに命中した。", "you are hit by the %s"), jec_weapon(name));
 		    }
 		}
 		mvaddch(pos.y, pos.x, dirch | jec_ray(name));
