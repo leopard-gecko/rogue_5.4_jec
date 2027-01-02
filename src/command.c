@@ -680,7 +680,7 @@ identify()
 	str = jec_monster(ch-'A');
     else
     {
-	str = JSTR("その文字は使われていない", "unknown character");
+	str = JSTR("その文字は使われていない。", "unknown character");
 	for (hp = ident_list; hp->h_ch != '\0'; hp++)
 	    if (hp->h_ch == ch)
 	    {
@@ -801,7 +801,7 @@ norm:
     {
 	if (!Terse && !Jec_ja)
             addmsg("Was ");
-	msg(JSTR("\"%s\"という呼び名が付いている", "called \"%s\""), elsewise);
+	msg(JSTR("\"%s\"という呼び名が付いている。", "called \"%s\""), elsewise);
     }
     if (Terse)
 	msg(JSTR("呼び名は？", "call it: "));

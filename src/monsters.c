@@ -137,7 +137,7 @@ wanderer()
     runto(&tp->t_pos);
 #ifdef MASTER
     if (Wizard)
-	msg(JSTR("%sがさまよい始めた", "started a wandering %s"), jec_monster(tp->t_type-'A'));
+	msg(JSTR("%sがさまよい始めた。", "started a wandering %s"), jec_monster(tp->t_type-'A'));
 #endif
 }
 
